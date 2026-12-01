@@ -58,7 +58,7 @@ export function applyTo(set: Set, key: string, ev: AgEvent): void {
   set((s) => {
     const entry = s.sessions[key]
     if (!entry) return {}
-    const convo = reduceEvent(entry.convo ?? emptyConversation(), ev)
+    const convo = reduceEvent(entry.convo ?? emptyConversation(), ev, entry.meta.agentId)
     return { sessions: { ...s.sessions, [key]: { ...entry, convo } } }
   })
 }

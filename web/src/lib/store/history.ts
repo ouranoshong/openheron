@@ -1,3 +1,4 @@
+import { seedAgentWorkflow } from "@/lib/orchestration"
 import type { AgMessage, PendingApproval, ThreadMeta } from "@/lib/api"
 import {
   emptyConversation,
@@ -69,6 +70,7 @@ export function seedFromHistory(
   pending?: PendingApproval[],
   usage?: Usage,
   state?: ThreadMeta["state"],
+  rootAgentId = "",
 ): ConversationState {
   const messages: Message[] = []
   const seen = new Map<string, number>()
@@ -170,5 +172,7 @@ export function seedFromHistory(
       requestedByAgent: p.subagentRunId ?? p.requestedByAgent,
     }))
   }
+  const workflow = seedAgentWorkflow(messages, rootAgentId, convo.interrupts, convo.status)
+  if (workflow) convo.workflow = workflow
   return convo
 }

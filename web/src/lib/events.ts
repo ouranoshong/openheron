@@ -1,4 +1,5 @@
 
+import { reduceAgentWorkflow } from "./orchestration"
 import type {
   ContextUsage,
   ConversationState,
@@ -27,6 +28,7 @@ export interface TextMessageContentEvent {
   type: "TEXT_MESSAGE_CONTENT"
   messageId: string
   delta?: string
+  subagentRunId?: string
 }
 
 export interface TextMessageEndEvent {
@@ -39,17 +41,20 @@ export interface ToolCallStartEvent {
   toolCallId: string
   toolCallName?: string
   parentMessageId?: string
+  subagentRunId?: string
 }
 
 export interface ToolCallArgsEvent {
   type: "TOOL_CALL_ARGS"
   toolCallId: string
   delta?: string
+  subagentRunId?: string
 }
 
 export interface ToolCallEndEvent {
   type: "TOOL_CALL_END"
   toolCallId: string
+  subagentRunId?: string
 }
 
 export interface ToolCallResultEvent {
@@ -58,6 +63,7 @@ export interface ToolCallResultEvent {
   toolCallId: string
   content?: string
   role?: string
+  subagentRunId?: string
 }
 
 export interface ReasoningStartEvent {
@@ -307,7 +313,18 @@ function appendToOpenPart(
 
 // ── reducer ──────────────────────────────────────────────────────────────
 
-export function reduceEvent(state: ConversationState, event: AgEvent): ConversationState {
+export function reduceEvent(
+  state: ConversationState,
+  event: AgEvent,
+  rootAgentId?: string,
+): ConversationState {
+  const next = reduceConversationEvent(state, event)
+  const workflow = reduceAgentWorkflow(state.workflow, event, state, rootAgentId)
+  if (workflow === state.workflow) return next
+  return workflow ? { ...next, workflow } : next
+}
+
+function reduceConversationEvent(state: ConversationState, event: AgEvent): ConversationState {
   switch (event.type) {
     case "RUN_STARTED":
       // ★ The run id is kept: it is the client's way back to this run if
@@ -606,8 +623,9 @@ function deltaOf(event: unknown): string {
 export function reduceEvents(
   initial: ConversationState,
   events: readonly AgEvent[],
+  rootAgentId?: string,
 ): ConversationState {
   let out = initial
-  for (const e of events) out = reduceEvent(out, e)
+  for (const e of events) out = reduceEvent(out, e, rootAgentId)
   return out
 }

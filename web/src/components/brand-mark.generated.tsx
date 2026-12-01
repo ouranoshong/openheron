@@ -42,9 +42,9 @@ export function BrandMarkGlyph({
           y2="45"
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#e6ff5c" />
-          <stop offset=".55" stopColor="#dcfd35" />
-          <stop offset="1" stopColor="#8fe3ff" />
+          <stop stopColor="var(--brand-stop-1, #e6ff5c)" />
+          <stop offset=".55" stopColor="var(--brand-stop-2, #dcfd35)" />
+          <stop offset="1" stopColor="var(--brand-stop-3, #8fe3ff)" />
         </linearGradient>
         <mask
           id={uid + "-body"}
@@ -100,7 +100,7 @@ export function BrandMarkGlyph({
         <path className="mark-trace" pathLength="1" d="M34.6 27.3 L40 27.3 L40 17.5" />
       </g>
       <circle className="mark-dot" cx="42.6" cy="17.5" r="2.2" fill="#040319" transform="translate(24 24) scale(1.3) translate(-28.2 -24.5)" />
-      <circle className="mark-dot" cx="42.6" cy="17.5" r="1.7" fill="#8fe3ff" transform="translate(24 24) scale(1.3) translate(-28.2 -24.5)" />
+      <circle className="mark-dot" cx="42.6" cy="17.5" r="1.7" fill="var(--brand-stop-3, #8fe3ff)" transform="translate(24 24) scale(1.3) translate(-28.2 -24.5)" />
     </svg>
   )
 }

@@ -722,9 +722,11 @@ markdown 约定**同构**。★ **行号要真，不能只是「有」**：yaml.
 |---|---|---|---|
 | `http.yaml` | `methods` / `headers` / `timeout` | `[get]` / `{}` / `30s` | ★ **只给白名单里的方法**（post/put/delete 能改外部世界，要显式点名）；每个请求都带的头；单个请求的上限（宽松时长） |
 | `http.yaml` | `allows` | `[]` | ★ **不用点头**的那些名字 —— 用**这个文件自己的词汇** |
+| `http.yaml` | `proxy` | `""`→自动 / URL / `none` | 空值、`auto` 与兼容别名 `env` 跟随 `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY`；URL 点名代理并忽略环境；`none` 显式直连 |
 | `web_search.yaml` | `provider` | `duckduckgo` | 搜索后端；**未知值不静默降级** —— 整组不挂 + 日志出声（`agentkit/build/nettools.go:196-200`） |
 | `web_search.yaml` | `max_results` / `timeout` / `region` | `10` / `60s` / `""`→全球 | 一次搜索最多返回几条；单次搜索的上限（搜索要翻页，比 HTTP 宽裕）；duckduckgo 的 `kl` 参数 |
 | `web_search.yaml` | `allows` | `[]` | 同上 |
+| `web_search.yaml` | `proxy` | `""`→自动 / URL / `none` | 与 `http.yaml` 相同；环境在工具装配时读取一次，`NO_PROXY` 按请求生效 |
 | `wikipedia.yaml` | `top_k` / `language` / `timeout` / `base_url` | `3` / `zh` / `15s` / `""`→官方 | 返回几条 / 维基的语言 / 单次检索的上限 / API 端点（自建镜像用） |
 | `wikipedia.yaml` | `allows` | `[]` | 同上 |
 | `filesystem.yaml` | `allows` | `[]` | ★ 同上，而且是**加法**（见下） |

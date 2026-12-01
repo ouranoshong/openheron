@@ -677,7 +677,7 @@ export function Composer({ inset = true }: { inset?: boolean }) {
                 void submit()
               }
             }}
-            className="block min-h-6 w-full resize-none bg-transparent py-1 text-sm outline-none placeholder:text-muted-foreground disabled:opacity-60"
+            className="block min-h-6 w-full resize-none bg-transparent py-1 text-[13px] outline-none placeholder:text-muted-foreground disabled:opacity-60"
           />
           {trigger && (
             <ComposerPopup

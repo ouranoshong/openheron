@@ -14,6 +14,8 @@ export {
   selectActiveRetry,
   selectActiveUsage,
   selectActiveContext,
+  selectActiveWorkflow,
+  selectHasAgentWorkflow,
   selectAttachments,
   selectAuthorizationConfirmed,
   selectAuthorizationMode,

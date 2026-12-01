@@ -1,4 +1,6 @@
 
+import type { AgentWorkflow } from "./orchestration"
+
 export type Role = "user" | "assistant" | "system" | "developer" | "tool"
 
 export interface TextPart {
@@ -145,6 +147,7 @@ export interface ConversationState {
   // different quantity from usage.byAgent — that one is a cumulative spend,
   // this one is a point-in-time reading — so it does not live inside it.
   context?: Record<string, ContextUsage>
+  workflow?: AgentWorkflow
   retry?: { message: string }
   // notice is a transient line about something the server is doing right
   // now. It is not an error: the work is still going on.

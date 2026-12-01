@@ -3,6 +3,11 @@ import { useEffect, useState } from "react"
 
 import { ApprovalCard } from "@/components/approval-card"
 import { AgentFilter } from "@/components/agent-filter"
+import {
+  WorkflowSpace,
+  WorkflowViewSwitch,
+  type WorkflowViewMode,
+} from "@/components/agent-workflow"
 import { BrandMark } from "@/components/brand-mark"
 import { Composer } from "@/components/composer"
 import { LocaleToggle } from "@/components/locale-toggle"
@@ -11,7 +16,7 @@ import { Sidebar } from "@/components/sidebar"
 import { SidebarDrawer } from "@/components/sidebar-drawer"
 import { ThemeToggle } from "@/components/theme-toggle"
 import type { MessageKey } from "@/lib/locales"
-import { selectIsEmptyView, selectStatus, useStore } from "@/lib/store"
+import { selectActiveWorkflow, selectHasAgentWorkflow, selectIsEmptyView, selectStatus, useStore } from "@/lib/store"
 import { cn } from "@/lib/utils"
 import { useMediaQuery } from "@/lib/use-media-query"
 import { useT } from "@/lib/use-t"
@@ -19,6 +24,15 @@ import { useT } from "@/lib/use-t"
 type Dot = { className: string; label: MessageKey }
 
 const SIDEBAR_KEY = "openheron.sidebar.collapsed"
+const WORKFLOW_VIEW_KEY = "openheron.workflow.view"
+
+function readWorkflowViewPreference(): WorkflowViewMode {
+  try {
+    return localStorage.getItem(WORKFLOW_VIEW_KEY) === "animation" ? "animation" : "messages"
+  } catch {
+    return "messages"
+  }
+}
 
 // ★ The breakpoint the layout turns on. ★ It is Tailwind's `md`, and it is
 //   the same number the stylesheet uses — a second breakpoint would be a
@@ -44,11 +58,17 @@ export function Shell() {
       return false
     }
   })
+  // ★ The workflow's two views are one preference: the conversation and the
+  //   space it runs in share the window, and the switch remembers which one
+  //   you were reading.
+  const [workflowView, setWorkflowView] = useState<WorkflowViewMode>(readWorkflowViewPreference)
   // ★ The drawer is its own state. ★ Collapsing is a preference about a
   //   desktop; the drawer is about a screen — and a small screen has no
   //   use for the first one.
   const [drawerOpen, setDrawerOpen] = useState(false)
   const wide = useMediaQuery(WIDE)
+  const hasWorkflow = useStore(selectHasAgentWorkflow)
+  const workflow = useStore(selectActiveWorkflow)
   const t = useT()
   const status = useStore(selectStatus)
   const isEmptyView = useStore(selectIsEmptyView)
@@ -72,6 +92,15 @@ export function Shell() {
       }
       return next
     })
+  }
+
+  const chooseWorkflowView = (next: WorkflowViewMode) => {
+    setWorkflowView(next)
+    try {
+      localStorage.setItem(WORKFLOW_VIEW_KEY, next)
+    } catch {
+      // The switch still works when storage is unavailable.
+    }
   }
 
   // ★ The drawer has no business being open on a wide screen: it would
@@ -133,7 +162,7 @@ export function Shell() {
     //   class: the safe area has to be part of it, and `env()` cannot live
     //   in a class attribute.
     <div className="app-frame bg-muted/30 flex h-dvh flex-col overflow-hidden">
-      <div className="bg-background flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg md:rounded-none md:flex-row">
+      <div className="app-surface flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg md:rounded-none md:flex-row">
         {/* ★ One sidebar, never two. ★ A wide screen keeps it in the flow
             beside the chat; a narrow one keeps it in a drawer over the
             chat. ★ Rendering both would give the page two session trees —
@@ -154,7 +183,7 @@ export function Shell() {
             column's height is the frame's height; the transcript scrolls
             inside it. */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex h-12 shrink-0 items-center gap-2 px-4">
+          <header className="chat-header relative flex h-12 shrink-0 items-center gap-2 px-4">
             <button
               type="button"
               onClick={toggleSidebar}
@@ -173,14 +202,16 @@ export function Shell() {
               aria-label={t(dot.label)}
               role="status"
             />
-            {/* ★ The agent filter and the context occupancy moved into the
-                header: they were a second horizontal bar of their own, and
-                a chat is mostly text. ★ The filter sits **left**, next to the
-                title it belongs to — the numbers on the chips are about the
-                conversation you are reading, and the eye reaches for them
-                there, not across the window. The switches take the far
-                end of the row. */}
-            <AgentFilter />
+            {/* ★ The workflow's switch sits in the **middle** of the row, like
+                the demo it came from: it chooses what the whole window shows,
+                so it belongs to the window, not to either end of the row.
+                ★ The agent filter moved down into the conversation it
+                filters — a floating row above the messages. */}
+            {hasWorkflow && (
+              <div className="workflow-view-switch-wrap absolute left-1/2 -translate-x-1/2">
+                <WorkflowViewSwitch view={workflowView} onChange={chooseWorkflowView} />
+              </div>
+            )}
             {/* ★ The two switches are a **preference of this machine**, and
                 they sit at the far end of the row, next to each other. ★ The
                 language used to stand between the agent filter and the theme
@@ -214,8 +245,19 @@ export function Shell() {
             </main>
           ) : (
             <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              <MessageList />
-              {status === "awaiting-approval" ? <ApprovalCard /> : <Composer />}
+              <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+                {hasWorkflow && workflowView === "animation" && workflow ? (
+                  <WorkflowSpace workflow={workflow} />
+                ) : (
+                  <>
+                    <AgentFilter className="agent-filter-float" />
+                    <MessageList />
+                  </>
+                )}
+              </div>
+              <div className="shrink-0 pt-5">
+                {status === "awaiting-approval" ? <ApprovalCard /> : <Composer />}
+              </div>
             </main>
           )}
         </div>

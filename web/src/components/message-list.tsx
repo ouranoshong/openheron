@@ -1,16 +1,19 @@
 import { ArrowDownIcon, SquareIcon } from "lucide-react"
-import { memo, useEffect, useMemo, useRef, useState } from "react"
+import { memo, Fragment, useEffect, useMemo, useRef, useState } from "react"
 
 import { BrandMark } from "@/components/brand-mark"
 import { CompactionDivider } from "@/components/compaction-divider"
 import { MessageParts } from "@/components/message-parts"
+import { agentPhaseLabel } from "@/lib/agent-phase"
 import { collectAgents, filterByAgent } from "@/lib/agents"
+import { ROOT_AGENT_NODE_ID } from "@/lib/orchestration"
 import { followAfterScroll, atBottom, type ScrollSample } from "@/lib/scroll-follow"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   selectActiveError,
   selectActiveLoading,
   selectActiveRetry,
+  selectActiveWorkflow,
   selectMessages,
   selectStatus,
   useStore,
@@ -27,6 +30,7 @@ export function MessageList() {
   const error = useStore(selectActiveError)
   const retry = useStore(selectActiveRetry)
   const loading = useStore(selectActiveLoading)
+  const workflow = useStore(selectActiveWorkflow)
 
   const activeId = useStore((s) => s.activeId)
   const agentFilter = useStore((s) => s.agentFilter)
@@ -43,6 +47,13 @@ export function MessageList() {
   const pinned = pinState.id === activeId ? pinState.pinned : true
 
   const visible = useMemo(() => filterByAgent(messages, agentFilter), [messages, agentFilter])
+  const currentTurnStart = useMemo(() => {
+    let start = 0
+    visible.forEach((message, index) => {
+      if (message.role === "user") start = index
+    })
+    return start
+  }, [visible])
 
   // ★ The flags and the multi-agent marker are recomputed per token, and
   //   that is fine: on a long conversation they cost tens of
@@ -154,21 +165,40 @@ export function MessageList() {
 
           {!loading && messages.length === 0 && !error && <Welcome />}
 
-          {visible.map((m, i) =>
-            m.compaction ? (
-              <CompactionDivider key={m.id} mark={m.compaction} />
-            ) : (
-              <MessageRow
-                key={m.id}
-                message={m}
-                startsTurn={flags[i]?.startsTurn ?? false}
-                showRole={flags[i]?.showRole ?? false}
-                showAgent={multiAgent}
-                first={i === 0}
-                sessionId={activeId ?? undefined}
-              />
-            ),
-          )}
+          {visible.map((m, i) => {
+            const rootAgentId = workflow?.nodes[ROOT_AGENT_NODE_ID]?.agentId ?? ""
+            const node = m.agent
+              ? m.agent === rootAgentId
+                ? workflow?.nodes[ROOT_AGENT_NODE_ID]
+                : workflow?.nodes[`agent:${m.agent}`]
+              : workflow?.nodes[ROOT_AGENT_NODE_ID]
+            const status = i >= currentTurnStart && node
+              ? agentPhaseLabel(node.phase, t, node.activeToolName)
+              : undefined
+            const child = !!m.agent && m.agent !== rootAgentId
+            return (
+              <Fragment key={m.id}>
+                {i === currentTurnStart && m.role === "user" && (
+                  <div className="turn-eyebrow">{t("workflow.currentTurn")}</div>
+                )}
+                {m.compaction ? (
+                  <CompactionDivider mark={m.compaction} />
+                ) : (
+                  <MessageRow
+                    message={m}
+                    startsTurn={flags[i]?.startsTurn ?? false}
+                    showRole={flags[i]?.showRole ?? false}
+                    showAgent={multiAgent}
+                    first={i === 0}
+                    sessionId={activeId ?? undefined}
+                    status={status}
+                    child={child}
+                    agentName={m.agent || rootAgentId || undefined}
+                  />
+                )}
+              </Fragment>
+            )
+          })}
 
           {retry && (
             <p className="text-muted-foreground mt-4 text-xs" role="status">
@@ -249,13 +279,17 @@ function StatusLine({ status }: { status: TurnStatus }) {
 //   message keeps its identity — and with it, its row. Without this, one
 //   token re-renders every row of the list, and a long conversation
 //   turns each token into a full pass over the transcript.
-const MessageRow = memo(function MessageRow({
+export const MessageRow = memo(function MessageRow({
   message,
   startsTurn,
   showRole,
   showAgent,
   first,
   sessionId,
+  status,
+  child = false,
+  compact = false,
+  agentName,
 }: {
   message: Message
   startsTurn: boolean
@@ -263,37 +297,45 @@ const MessageRow = memo(function MessageRow({
   showAgent: boolean
   first: boolean
   sessionId?: string
+  status?: string
+  child?: boolean
+  compact?: boolean
+  agentName?: string
 }) {
   const isUser = message.role === "user"
   return (
     <article
-      data-testid="message"
+      data-testid={compact ? "workflow-stream-message" : "message"}
       data-role={message.role}
       className={cn(
-        "flex flex-col",
-        isUser && "items-end",
+        "message-row",
+        isUser && "message-row--user",
+        child && "message-row--child",
+        compact && "message-row--compact",
         !first && (startsTurn ? "mt-6" : "mt-1.5"),
       )}
     >
-      <div
-        className={cn(
-          "min-w-0",
-          isUser
-            ? "bg-muted max-w-[85%] rounded-2xl px-4 py-2.5"
-            :
-              "w-full",
-        )}
-      >
-        {!isUser && showRole && (
-          <p
-            data-testid="role-label"
-            className="text-muted-foreground mb-1 text-[11px] font-medium tracking-wide uppercase"
-          >
-            {showAgent && message.agent ? message.agent : message.role}
-          </p>
-        )}
-        <MessageParts parts={message.parts} role={message.role} sessionId={sessionId} />
-      </div>
+      {isUser ? (
+        <div className="user-bubble">
+          <MessageParts parts={message.parts} role={message.role} sessionId={sessionId} />
+        </div>
+      ) : (
+        <div className="assistant-message">
+          {(showRole || status) && (
+            <div className="message-head">
+              {showRole ? (
+                <span data-testid={compact ? "workflow-stream-role-label" : "role-label"} className="agent-tag">
+                  {showAgent && agentName ? agentName : message.role}
+                </span>
+              ) : showAgent && agentName ? (
+                <span className="agent-tag agent-tag--repeat">{agentName}</span>
+              ) : null}
+              {status && <span className="message-phase">{status}</span>}
+            </div>
+          )}
+          <MessageParts parts={message.parts} role={message.role} sessionId={sessionId} />
+        </div>
+      )}
     </article>
   )
 })

@@ -71,7 +71,7 @@ export const MarkdownText = memo(function MarkdownText({
           <div data-testid="markdown-table" className="my-3 w-full max-w-full overflow-x-auto">
             <table
               className={cn(
-                "border-border w-full border-collapse text-sm tabular-nums",
+                "border-border w-full border-collapse text-[13px] tabular-nums",
                 "[&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_td]:align-top",
                 // ★ A table has two limits, and they answer different questions.
                 //   The **floor** (7rem per column) is what makes a table of
@@ -90,22 +90,22 @@ export const MarkdownText = memo(function MarkdownText({
         ),
         p: ({ children }) => <p className={cn("my-2", prose)}>{children}</p>,
         h1: ({ children }) => (
-          <h1 className={cn("mt-6 mb-2 text-xl leading-snug font-semibold", prose)}>{children}</h1>
+          <h1 className={cn("mt-6 mb-2 text-[18px] leading-snug font-semibold", prose)}>{children}</h1>
         ),
         h2: ({ children }) => (
-          <h2 className={cn("mt-5 mb-2 text-lg leading-snug font-semibold", prose)}>{children}</h2>
+          <h2 className={cn("mt-5 mb-2 text-[16px] leading-snug font-semibold", prose)}>{children}</h2>
         ),
         h3: ({ children }) => (
-          <h3 className={cn("mt-4 mb-1.5 text-base leading-snug font-semibold", prose)}>{children}</h3>
+          <h3 className={cn("mt-4 mb-1.5 text-[14px] leading-snug font-semibold", prose)}>{children}</h3>
         ),
         h4: ({ children }) => (
-          <h4 className={cn("mt-4 mb-1.5 text-sm font-semibold", prose)}>{children}</h4>
+          <h4 className={cn("mt-4 mb-1.5 text-[13px] font-semibold", prose)}>{children}</h4>
         ),
         h5: ({ children }) => (
-          <h5 className={cn("mt-4 mb-1.5 text-sm font-semibold", prose)}>{children}</h5>
+          <h5 className={cn("mt-4 mb-1.5 text-[13px] font-semibold", prose)}>{children}</h5>
         ),
         h6: ({ children }) => (
-          <h6 className={cn("text-muted-foreground mt-4 mb-1.5 text-sm font-semibold", prose)}>
+          <h6 className={cn("text-muted-foreground mt-4 mb-1.5 text-[13px] font-semibold", prose)}>
             {children}
           </h6>
         ),
@@ -167,7 +167,7 @@ export function MessageBody({ children }: { children: ReactNode }) {
   return (
     <div
       data-testid="message-body"
-      className="space-y-2 break-words text-[15px] leading-[1.75] empty:hidden [&>p]:my-2 [text-autospace:normal]"
+      className="message-body space-y-2 break-words text-[13px] leading-[1.75] empty:hidden [&>p]:my-2 [text-autospace:normal]"
     >
       {children}
     </div>

@@ -787,7 +787,7 @@ test.describe("markdown 与语法高亮", () => {
       }
     })
 
-    expect(p.size).toBe(15)
+    expect(p.size).toBe(13)
     expect(p.line / p.size).toBeGreaterThanOrEqual(1.7)
     expect(p.wrap).toBe("break-word")
     expect(p.family).toContain("PingFang SC")

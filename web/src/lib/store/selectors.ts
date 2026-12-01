@@ -1,5 +1,6 @@
 import type { OperationView } from "@/lib/api"
 import { authorizationMode, type AuthorizationMode } from "@/lib/authorization"
+import type { AgentWorkflow } from "@/lib/orchestration"
 import {
   emptyConversation,
   type ContextUsage,
@@ -57,6 +58,14 @@ export function selectMessages(s: StoreState): Message[] {
 
 export function selectInterrupts(s: StoreState): Interrupt[] {
   return selectConversation(s).interrupts || EMPTY_INTERRUPTS
+}
+
+export function selectActiveWorkflow(s: StoreState): AgentWorkflow | undefined {
+  return selectConversation(s).workflow
+}
+
+export function selectHasAgentWorkflow(s: StoreState): boolean {
+  return selectActiveWorkflow(s) !== undefined
 }
 
 export const EMPTY_ATTACHMENTS: Attachment[] = []
