@@ -24,24 +24,21 @@ import (
 //	proxy exists to reach what cannot be reached directly — an intranet
 //	host is not public, and reaching it is what the proxy is for — so
 //	with a proxy configured the target may be any address the proxy can
-//	reach, and the proxy decides. The proxy is named in the
-//	configuration, so it is the user's own boundary and not ours to
-//	police.
+//	reach, and the proxy decides. The proxy is named explicitly or inherited
+//	from the process environment, so it is the user's boundary and not ours
+//	to police.
 //
 // ★ The two rules cannot be merged: a guard that looks at the target and
 //
 //	a proxy that is asked to reach the target are answers to two
 //	different questions, and a target the proxy can reach is often one
-//	the guard would refuse. One rule, one setting: the proxy is named,
-//	or it is not.
+//	the guard would refuse. One rule, one setting: the request is proxied,
+//	or it is direct.
 //
-// ★ Three settings, and the third one is spelled out. "" is no proxy, a
-//
-//	URL names the proxy and ignores the environment, and "env" hands the
-//	route to HTTP_PROXY / HTTPS_PROXY / NO_PROXY. The default cannot
-//	mean "whatever the environment says" — that would change the route
-//	of every tool on a machine that happens to export a proxy, and the
-//	one who pays for that is the person whose machine it is.
+// ★ Empty, "auto", and the legacy "env" spelling follow the process
+// environment. "none" is the explicit direct route, a URL names one proxy
+// and ignores the environment. The default therefore works in proxied
+// workstations and containers without a per-tool opt-in.
 func newNetworkClient(timeout time.Duration, proxy string) (*http.Client, error) {
 	if timeout <= 0 {
 		timeout = defaultHTTPTimeout
@@ -75,7 +72,7 @@ func newNetworkClient(timeout time.Duration, proxy string) (*http.Client, error)
 	}
 }
 
-// newEnvProxyClient builds the client for the "env" setting.
+// newEnvProxyClient builds the client for automatic environment routing.
 //
 // ★ The route is decided **per request**, because the environment decides
 //

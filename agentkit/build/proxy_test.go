@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -114,12 +115,10 @@ func TestTheWebSearchProxyReachesTheTransport(t *testing.T) {
 	}
 }
 
-// ★ Without a proxy there is no proxy: the transport must not reach for
-//
-//	one on its own, because a client that picks up the environment's
-//	proxy is a client whose route the configuration does not describe.
-func TestTheTransportHasNoProxyWithoutAConfiguredOne(t *testing.T) {
-	cli, err := newNetworkClient(defaultHTTPTimeout, "")
+// ★ "none" is the explicit direct route: the transport must not reach for
+// the environment's proxy, and the public-address dialer stays in place.
+func TestTheTransportHasNoProxyWhenExplicitlyDisabled(t *testing.T) {
+	cli, err := newNetworkClient(defaultHTTPTimeout, "none")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,11 +352,9 @@ func TestANamedProxyWinsOverTheEnvironment(t *testing.T) {
 	}
 }
 
-// ★ The empty setting is no proxy, even when the environment has one: a
-//
-//	client that picks the environment's proxy up on its own is a client
-//	whose route the configuration does not describe.
-func TestTheEmptySettingIgnoresTheEnvironment(t *testing.T) {
+// ★ The default follows the environment, so a proxied workstation needs no
+// per-tool opt-in.
+func TestTheDefaultSettingUsesTheEnvironment(t *testing.T) {
 	var gotHost string
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotHost = r.Host
@@ -372,11 +369,71 @@ func TestTheEmptySettingIgnoresTheEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	out, err := runGetTool(t, tools, "http://example.invalid/thing")
+	if err != nil {
+		t.Fatalf("the default route must use the environment proxy: %v", err)
+	}
+	if out != "through the environment" || gotHost != "example.invalid" {
+		t.Fatalf("the environment proxy must see the request, got %q, host %q", out, gotHost)
+	}
+}
+
+func TestNoneIgnoresTheEnvironment(t *testing.T) {
+	var gotHost string
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotHost = r.Host
+		w.Write([]byte("through the environment"))
+	}))
+	defer proxy.Close()
+	setProxyEnv(t, proxy.URL, "")
+
+	cfg := configFromSpecs("test/model", nil, nil, nil)
+	cfg.Tools.HTTP = &decl.HTTPToolsCfg{Proxy: "none"}
+	tools, err := httpRequestToolProvider{}.Provide(context.Background(), toolEnv{cfg: cfg})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := runGetTool(t, tools, "http://example.invalid/thing"); err == nil {
 		t.Fatal("a direct request to a name that does not resolve must fail")
 	}
 	if gotHost != "" {
-		t.Fatalf("the environment's proxy must not have been used, got host %q", gotHost)
+		t.Fatalf("the environment's proxy must not have seen the request, got host %q", gotHost)
+	}
+}
+
+func TestHTTPAndHTTPSProxiesAreSelectedSeparately(t *testing.T) {
+	const httpProxy = "http://127.0.0.1:18081"
+	const httpsProxy = "http://127.0.0.1:18082"
+	t.Setenv("HTTP_PROXY", httpProxy)
+	t.Setenv("http_proxy", httpProxy)
+	t.Setenv("HTTPS_PROXY", httpsProxy)
+	t.Setenv("https_proxy", httpsProxy)
+	t.Setenv("NO_PROXY", "")
+	t.Setenv("no_proxy", "")
+	t.Setenv("REQUEST_METHOD", "")
+
+	cli, err := newNetworkClient(defaultHTTPTimeout, "auto")
+	if err != nil {
+		t.Fatal(err)
+	}
+	router, ok := cli.Transport.(*envProxyRouter)
+	if !ok {
+		t.Fatalf("transport is %T", cli.Transport)
+	}
+	for _, tc := range []struct {
+		scheme string
+		want   string
+	}{
+		{scheme: "http", want: httpProxy},
+		{scheme: "https", want: httpsProxy},
+	} {
+		got, err := router.proxyFor(&url.URL{Scheme: tc.scheme, Host: "example.invalid"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got == nil || got.String() != tc.want {
+			t.Fatalf("%s proxy = %v, want %s", tc.scheme, got, tc.want)
+		}
 	}
 }
 
@@ -394,7 +451,7 @@ func TestTheEnvironmentIsReadWhenTheToolIsBuilt(t *testing.T) {
 	setProxyEnv(t, "", "")
 
 	cfg := configFromSpecs("test/model", nil, nil, nil)
-	cfg.Tools.HTTP = &decl.HTTPToolsCfg{Proxy: "env"}
+	cfg.Tools.HTTP = &decl.HTTPToolsCfg{Proxy: "auto"}
 	tools, err := httpRequestToolProvider{}.Provide(context.Background(), toolEnv{cfg: cfg})
 	if err != nil {
 		t.Fatal(err)

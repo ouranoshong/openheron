@@ -547,26 +547,18 @@ type HTTPToolsCfg struct {
 
 	// Proxy is the proxy every request of this tool goes through.
 	//
-	// ★ It is empty by default, and an empty proxy is **no proxy**: the
-	//
-	//	tool dials the target itself and refuses a target that does not
-	//	resolve to a public address.
+	// ★ Empty and "auto" follow HTTP_PROXY / HTTPS_PROXY / NO_PROXY. "env" is a backwards-compatible alias. "none" explicitly dials the target and keeps the public-address guard; a URL names one proxy and ignores the environment.
 	//
 	// ★ A proxy **replaces** that rule rather than adding to it. A proxy
 	//
 	//	exists to reach what cannot be reached directly — an intranet
 	//	host is not public, and reaching it is exactly what the proxy is
 	//	for — so with a proxy configured the target may be any address
-	//	the proxy can reach. The proxy is named in the configuration, so
-	//	it is the user's own boundary and not ours to police.
+	//	the proxy can reach. The proxy is the user's own boundary and not ours
+	//	to police.
 	//
-	// ★ It has three settings: "" (no proxy), a URL (that proxy, and the
-	//
-	//	environment is ignored), and "env" (the environment decides —
-	//	HTTP_PROXY / HTTPS_PROXY / NO_PROXY). The default cannot mean
-	//	"whatever the environment says": a client that picks the proxy
-	//	up on its own changes its route without anybody asking, and the
-	//	one who pays for that is the person whose machine it is.
+	// ★ A URL names one proxy and ignores the environment; a wrong URL is a
+	// load-time error.
 	Proxy string `yaml:"proxy"`
 }
 
@@ -579,9 +571,8 @@ type WebSearchCfg struct {
 
 	// Proxy is the proxy the search goes through. ★ It follows the HTTP
 	//
-	//	tool's rule: empty is no proxy, and a proxy replaces the
-	//	public-address rule rather than adding to it. ★ The three
-	//	settings are the same: "", a URL, or "env".
+	//	tool's rule: empty/auto uses the environment, none is direct, and a
+	//	proxy replaces the public-address rule rather than adding to it.
 	Proxy string `yaml:"proxy"`
 }
 

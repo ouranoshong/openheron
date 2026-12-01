@@ -30,7 +30,7 @@ MCP 服务器是另一种来源：它带的工具进同一张档位表，只是�
 字段的落点：`decl.Agent.Tools`（`agentkit/spec/decl/decl.go:130`）、
 `decl.Agent.Skills`（`agentkit/spec/decl/decl.go:151`）、
 `decl.Agent.MCPServers`（`agentkit/spec/decl/decl.go:167`）、
-`decl.SubAgentSpec.MCPServers`（`agentkit/spec/decl/decl.go:1004`）。
+`decl.SubAgentSpec.MCPServers`（`agentkit/spec/decl/decl.go:994`）。
 三个都是**普通切片**，不是指针 —— 「没声明」与「声明了但是空的」是同一件事。
 
 ★ **两种风格，而且它们的缺省是反着选的。**
@@ -1313,7 +1313,7 @@ workload 是**内容**。跑在沙箱里的 MCP 服务器是 workload 内容；
 | `agentkit/spec/decl/decl.go:130` | `decl.Agent.Tools` |
 | `agentkit/spec/decl/decl.go:151` | `decl.Agent.Skills` |
 | `agentkit/spec/decl/decl.go:167` | `decl.Agent.MCPServers` |
-| `agentkit/spec/decl/decl.go:1004` | `decl.SubAgentSpec.MCPServers` |
+| `agentkit/spec/decl/decl.go:994` | `decl.SubAgentSpec.MCPServers` |
 | `agentkit/spec/decl/decl.go:383` | `decl.BuiltinToolNames` |
 | `agentkit/spec/decl/decl.go:419-426` | 六个 `config_*` 工具名 |
 | `agentkit/spec/decl/decl.go:504-535` | `decl.ConfigToolsCfg` —— `tools/config.yaml` 的形状与 `max_read_bytes` 的范围 |

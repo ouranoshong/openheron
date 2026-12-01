@@ -880,17 +880,14 @@ allows: [read_issue, list_issues]
 `tools/kb.yaml` 点 `kb_search`。这个文件提供的其余一切都问（§4.3）。
 
 ★ **代理是挪边界，不是加边界。** `http.yaml` 和 `web_search.yaml` 有一个可选的 `proxy:` 键。
-空值就是**不走代理**：工具自己连目标，并拒绝解析不到公网地址的目标 —— 正是这条拒绝让模型
-没法被拿来探这台机器自己的内网。配了代理就是**换掉**这条规则 —— 代理存在的意义就是去够直接
-够不到的东西（内网地址不是公网地址，够到它正是代理的用处）—— 所以配了代理之后目标可以是
-代理够得到的任何地址，边界就落在代理上。支持的协议是 `http`、`https`、`socks5` 和
-`socks5h`；写错协议是**启动报错**。
+空值和 `auto` 跟随 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`；`env` 保留为向后兼容别名。
+`none` 是显式直连：工具自己连目标，并拒绝解析不到公网地址的目标。配了代理就是**换掉**这条规则 ——
+代理存在的意义就是去够直接够不到的东西（内网地址不是公网地址，够到它正是代理的用处）——
+所以配了代理之后目标可以是代理够得到的任何地址，边界就落在代理上。支持的协议是 `http`、
+`https`、`socks5` 和 `socks5h`；写错协议是**启动报错**。
 
-★ **这个键有三种写法**，第三种是写出来的：`""` 是不走代理，一个 URL 点名那个代理 ——
-环境变量被忽略 —— `env` 则把路线交给环境：`HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`。
-缺省不能是「环境里有什么算什么」：那会让**恰好**导出了代理的机器上每一个工具都改道，
-而为此买单的是这台机器的主人。环境变量**只读一次**，在工具被装配的时候 —— 所以事后改环境，
-不会让跑着的工具换路线。
+★ **URL 点名一个代理，并忽略环境变量。** 环境变量**只读一次**，在工具被装配的时候 ——
+所以事后改环境，不会让跑着的工具换路线。`NO_PROXY` 仍按请求生效；直连请求继续受公网地址规则约束。
 
 ```yaml
 # .openheron/tools/http.yaml
@@ -902,13 +899,19 @@ allows: [request_get]
 ```yaml
 # .openheron/tools/http.yaml
 methods: [get]
-proxy: env
+proxy: auto
 allows: [request_get]
 ```
 
-★ **模型 API 调用是另一个客户端**：它读环境变量里的 `HTTP_PROXY` 和 `HTTPS_PROXY`，
-沙箱 Kit 的凭据替换走的就是这条路。`proxy:` 键是给**工具**用的，只有被点名（`proxy: env`）
-的时候才会去看环境变量。
+```yaml
+# .openheron/tools/http.yaml
+methods: [get]
+proxy: none
+allows: [request_get]
+```
+
+★ **模型 API 调用、MCP HTTP 客户端和 Wikipedia 客户端**使用 Go 默认 HTTP 传输，因此也会自动跟随
+`HTTP_PROXY` 和 `HTTPS_PROXY`。MCP stdio 子进程继承环境变量，并执行自己的代理策略。
 
 ### 4.5 进程参数（`server/config.yaml`）
 

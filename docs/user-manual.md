@@ -1010,21 +1010,17 @@ names `request_get`, `tools/kb.yaml` names `kb_search`. Everything else that fil
 provides asks (§4.3).
 
 ★ **A proxy moves the boundary; it does not add to it.** `http.yaml` and `web_search.yaml`
-carry an optional `proxy:` key. Empty is **no proxy**: the tool dials the target itself and
-refuses a target that does not resolve to a public address, and that refusal is what keeps a
-model from being used to reach the machine's own network. A proxy **replaces** that rule — a
-proxy exists to reach what cannot be reached directly (an intranet host is not public, and
-reaching it is what the proxy is for) — so with one configured the target may be any address
-the proxy can reach, and the proxy is the boundary. The schemes are `http`, `https`, `socks5`
-and `socks5h`; a wrong one is a **startup error**.
+carry an optional `proxy:` key. Empty and `auto` follow `HTTP_PROXY`, `HTTPS_PROXY`, and
+`NO_PROXY`; `env` remains a backwards-compatible alias. `none` is the explicit direct route:
+the tool dials the target itself and refuses a target that does not resolve to a public address.
+A proxy **replaces** that rule — a proxy exists to reach what cannot be reached directly (an
+intranet host is not public, and reaching it is what the proxy is for) — so with one configured
+the target may be any address the proxy can reach, and the proxy is the boundary. The schemes
+are `http`, `https`, `socks5` and `socks5h`; a wrong one is a **startup error**.
 
-★ **The key has three settings**, and the third one is spelled out: `""` is no proxy, a URL
-names the proxy — and the environment is ignored — and `env` hands the route to the
-environment: `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`. The default cannot mean "whatever
-the environment happens to say": that would move the route of every tool on a machine that
-exports a proxy, and the one who pays for that is the person whose machine it is. The
-environment is read **once**, when the tool is built, so changing it later does not move a
-running tool.
+★ **A URL names one proxy and ignores the environment.** The environment is read **once**, when
+the tool is built, so changing it later does not move a running tool. `NO_PROXY` still applies
+per request; a direct request remains subject to the public-address rule.
 
 ```yaml
 # .openheron/tools/http.yaml
@@ -1036,14 +1032,20 @@ allows: [request_get]
 ```yaml
 # .openheron/tools/http.yaml
 methods: [get]
-proxy: env
+proxy: auto
 allows: [request_get]
 ```
 
-★ The **model API calls** are a different client: they read `HTTP_PROXY` and `HTTPS_PROXY`
-from the environment, and that is the path the sandbox Kit's credential substitution depends
-on. The `proxy:` key is for the **tools**, and it looks at the environment only when it is
-told to (`proxy: env`).
+```yaml
+# .openheron/tools/http.yaml
+methods: [get]
+proxy: none
+allows: [request_get]
+```
+
+★ The **model API calls**, MCP HTTP clients, and Wikipedia client use Go's default HTTP
+transport, so they also follow `HTTP_PROXY` and `HTTPS_PROXY` automatically. MCP stdio child
+processes inherit the environment and apply their own proxy policy.
 
 ### 4.5 Process parameters (`server/config.yaml`)
 

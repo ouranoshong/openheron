@@ -5,19 +5,29 @@ import (
 	"testing"
 )
 
-// ★ The proxy is named or it is not: an empty setting is no proxy, and a
-//
-//	wrong one is refused while the file is being read — not on every
-//	request that follows.
+// ★ The default follows the environment, none is the explicit direct route,
+// and a wrong proxy is refused while the file is being read.
 func TestParseProxy(t *testing.T) {
-	t.Run("empty is no proxy", func(t *testing.T) {
-		for _, raw := range []string{"", "   "} {
+	t.Run("empty and auto use the environment", func(t *testing.T) {
+		for _, raw := range []string{"", "   ", "auto", "AUTO", " auto "} {
 			p, err := ParseProxy(raw)
 			if err != nil {
 				t.Fatalf("%q: %v", raw, err)
 			}
-			if p.Env || p.URL != nil {
-				t.Fatalf("%q must be no proxy, got %+v", raw, p)
+			if !p.Env || p.None || p.URL != nil {
+				t.Fatalf("%q must use the environment, got %+v", raw, p)
+			}
+		}
+	})
+
+	t.Run("none is explicitly direct", func(t *testing.T) {
+		for _, raw := range []string{"none", "NONE", " none "} {
+			p, err := ParseProxy(raw)
+			if err != nil {
+				t.Fatalf("%q: %v", raw, err)
+			}
+			if !p.None || p.Env || p.URL != nil {
+				t.Fatalf("%q must be direct, got %+v", raw, p)
 			}
 		}
 	})
@@ -36,23 +46,20 @@ func TestParseProxy(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%q: %v", raw, err)
 			}
-			if p.Env || p.URL == nil || p.URL.String() != raw {
+			if p.Env || p.None || p.URL == nil || p.URL.String() != raw {
 				t.Fatalf("%q must parse to itself, got %+v", raw, p)
 			}
 		}
 	})
 
-	// ★ "env" is the environment's route, and it is **spelled out**: the
-	//
-	//	empty setting is the default, and the default has to keep meaning
-	//	what it means.
+	// ★ "env" remains a backwards-compatible alias for automatic routing.
 	t.Run("env is the environment", func(t *testing.T) {
 		for _, raw := range []string{"env", "ENV", "Env", " env "} {
 			p, err := ParseProxy(raw)
 			if err != nil {
 				t.Fatalf("%q: %v", raw, err)
 			}
-			if !p.Env || p.URL != nil {
+			if !p.Env || p.None || p.URL != nil {
 				t.Fatalf("%q must be the environment, got %+v", raw, p)
 			}
 		}
@@ -124,6 +131,34 @@ func TestTheEnvProxyLoads(t *testing.T) {
 	}
 	if cfg.Tools.HTTP == nil || cfg.Tools.HTTP.Proxy != "env" {
 		t.Fatalf("the env proxy must survive the load, got %+v", cfg.Tools.HTTP)
+	}
+}
+
+func TestTheAutoProxyLoads(t *testing.T) {
+	f := newFixture(t)
+	f.seedMinimal(t)
+	f.write(t, "tools/http.yaml", "methods: [get]\nproxy: auto\n")
+
+	cfg, err := f.load(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Tools.HTTP == nil || cfg.Tools.HTTP.Proxy != "auto" {
+		t.Fatalf("the auto proxy must survive the load, got %+v", cfg.Tools.HTTP)
+	}
+}
+
+func TestNoneProxyLoads(t *testing.T) {
+	f := newFixture(t)
+	f.seedMinimal(t)
+	f.write(t, "tools/http.yaml", "methods: [get]\nproxy: none\n")
+
+	cfg, err := f.load(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Tools.HTTP == nil || cfg.Tools.HTTP.Proxy != "none" {
+		t.Fatalf("the none setting must survive the load, got %+v", cfg.Tools.HTTP)
 	}
 }
 

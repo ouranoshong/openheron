@@ -8,14 +8,19 @@ import (
 
 // Proxy is the proxy setting of a tool that reaches the network.
 //
-// ★ Three shapes, one key:
+// ★ Four shapes, one key:
 //
-//	""      no proxy: the tool dials the target itself
-//	"env"   the environment decides (HTTP_PROXY / HTTPS_PROXY / NO_PROXY)
+//	""      auto: HTTP_PROXY / HTTPS_PROXY / NO_PROXY decide
+//	"auto"  the same explicit spelling of the default
+//	"env"   a backwards-compatible alias for auto
+//	"none"  no proxy: the tool dials the target itself
 //	a URL   that proxy, and the environment is ignored
 type Proxy struct {
 	// Env asks for the environment's proxy instead of a named one.
 	Env bool
+
+	// None explicitly disables both the environment and a named proxy.
+	None bool
 
 	// URL is the proxy the file named. It is nil when Env is set.
 	URL *url.URL
@@ -23,19 +28,9 @@ type Proxy struct {
 
 // ParseProxy reads the proxy setting of a tool that reaches the network.
 //
-// ★ An empty setting is **no proxy**, not "the default proxy". The tools
-//
-//	dial the target themselves and refuse a target that does not resolve
-//	to a public address; a proxy has to be named, because naming it is
-//	what moves that boundary to the proxy (see decl.HTTPToolsCfg.Proxy).
-//
-// ★ "env" is **spelled out** rather than implied by an empty value,
-//
-//	because the empty value is the **default**, and the default has to
-//	keep meaning what it means. The environment is a shared thing that
-//	says nothing about this tool: a client that picked its proxy up on
-//	its own would change its route without anybody asking, and the one
-//	who pays for that is the person whose machine it is.
+// ★ Empty and "auto" follow the process environment. "none" is the explicit
+// direct route for a tool that must not inherit a workstation or container
+// proxy. "env" remains an alias so existing files keep working.
 //
 // ★ The schemes are the ones net/http's transport speaks. socks5 is one
 //
@@ -49,10 +44,10 @@ type Proxy struct {
 func ParseProxy(raw string) (Proxy, error) {
 	s := strings.TrimSpace(raw)
 	switch {
-	case s == "":
-		return Proxy{}, nil
-	case strings.EqualFold(s, "env"):
+	case s == "", strings.EqualFold(s, "auto"), strings.EqualFold(s, "env"):
 		return Proxy{Env: true}, nil
+	case strings.EqualFold(s, "none"):
+		return Proxy{None: true}, nil
 	}
 	if !strings.Contains(s, "://") {
 		return Proxy{}, fmt.Errorf(
