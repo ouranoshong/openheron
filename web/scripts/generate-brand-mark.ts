@@ -118,6 +118,35 @@ function jsxAttrValue(name: string, value: string): string {
   return '"' + value + '"'
 }
 
+/** Give every gradient stop an instance-level CSS variable; the favicon's
+ * colors remain the fallback, so the header and welcome mark keep the brand
+ * palette while a caller can give the same drawing its own colors. */
+function parameterizeBrandColors(roots: El[]): void {
+  const stops: string[] = []
+  const collect = (el: El) => {
+    if (el.tag === "stop") {
+      const color = el.attrs.find((attr) => attr.name === "stop-color")
+      if (color && !stops.includes(color.value)) {
+        stops.push(color.value)
+        color.value = `var(--brand-stop-${stops.length}, ${color.value})`
+      }
+    }
+    for (const child of el.children) collect(child)
+  }
+  for (const root of roots) collect(root)
+
+  const replacements = new Map(stops.map((color, index) => [color, `var(--brand-stop-${index + 1}, ${color})`]))
+  const replaceSolidColors = (el: El) => {
+    for (const attr of el.attrs) {
+      if (attr.name !== "fill" && attr.name !== "stroke") continue
+      const replacement = replacements.get(attr.value)
+      if (replacement) attr.value = replacement
+    }
+    for (const child of el.children) replaceSolidColors(child)
+  }
+  for (const root of roots) replaceSolidColors(root)
+}
+
 function render(el: El, indent: string): string {
   const attrs = el.attrs.map((a) => jsxAttrName(a.name) + "=" + jsxAttrValue(a.name, a.value))
   const head =
@@ -176,6 +205,7 @@ export function generateBrandMark(svg: string): string {
   const roots = parseSvg(svg)
   const root = roots.find((el) => el.tag === "svg")
   if (!root) throw new Error("favicon.svg has no root svg element")
+  parameterizeBrandColors(roots)
   const viewBox = root.attrs.find((a) => a.name === "viewBox")?.value ?? "0 0 48 48"
 
   const open =

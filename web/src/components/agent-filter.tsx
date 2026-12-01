@@ -21,8 +21,8 @@ export function AgentFilter({ className }: { className?: string }) {
   return (
     <div
       data-testid="agent-filter"
-      // ★ It lives in the header now, so it has to be able to give way: the
-      //   row shrinks and scrolls, the chips inside it do not.
+      // ★ It floats above the conversation now, so it has to be able to give
+      //   way: the panel stays within the message area and scrolls its chips.
       className={cn(
         "flex min-w-0 shrink items-center gap-1.5 overflow-x-auto",
         className,

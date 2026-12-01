@@ -15,6 +15,7 @@ import { readActiveThreadId, writeActiveThreadId } from "@/lib/active-thread"
 import { attachTarget, busyElsewhere, recoveryPlan } from "@/lib/attach"
 import { closeAllOpenParts, type AgEvent } from "@/lib/events"
 import { locale, translator } from "@/lib/i18n"
+import { abortAgentWorkflow } from "@/lib/orchestration"
 import { directoryPick, projectSwitch, resolveActiveProject } from "@/lib/projects"
 import { applySessionFact as foldSessionFact, type SessionFact } from "@/lib/session-events"
 import {
@@ -387,7 +388,13 @@ export const useStore = create<StoreState>((set, get) => ({
 
     try {
       const view = await api.getMessages(id)
-      const convo = seedFromHistory(view.messages, view.pendingApprovals, view.usage, view.state)
+      const convo = seedFromHistory(
+        view.messages,
+        view.pendingApprovals,
+        view.usage,
+        view.state,
+        get().sessions[id]?.meta.agentId ?? "",
+      )
       set((s) => ({
         sessions: {
           ...s.sessions,
@@ -1198,7 +1205,13 @@ export const useStore = create<StoreState>((set, get) => ({
   async reloadHistory(id: string) {
     try {
       const view = await api.getMessages(id)
-      const convo = seedFromHistory(view.messages, view.pendingApprovals, view.usage, view.state)
+      const convo = seedFromHistory(
+        view.messages,
+        view.pendingApprovals,
+        view.usage,
+        view.state,
+        get().sessions[id]?.meta.agentId ?? "",
+      )
       set((s) => ({
         sessions: {
           ...s.sessions,
@@ -1278,6 +1291,7 @@ export const useStore = create<StoreState>((set, get) => ({
             convo: {
               ...closeAllOpenParts(convo, { interrupted: true }),
               status: "idle" as TurnStatus,
+              workflow: abortAgentWorkflow(convo.workflow),
             },
           },
         },

@@ -93,7 +93,7 @@ test("没有项目时侧栏是一张平表，没有分组标题", async ({ page 
   //   exactly as it looked before the projects landed.
   await expect(page.locator(GROUP_TITLE)).toHaveCount(0)
   await expect(page.locator(THREAD_ITEM).first()).toBeVisible()
-  await expect(page.locator(TREE).locator(THREAD_ROW)).toHaveCount(8)
+  await expect(page.locator(TREE).locator(THREAD_ROW)).toHaveCount(9)
 })
 
 test("多项目模式按项目分组，每个会话只出现一次", async ({ page }) => {
@@ -109,7 +109,7 @@ test("多项目模式按项目分组，每个会话只出现一次", async ({ pa
   // ★ A conversation that belongs to no project is in its own group, and it
   //   is not in the project groups as well.
   const orphan = page.locator('[data-group="no-project"]')
-  await expect(orphan.locator(THREAD_ITEM)).toHaveCount(4)
+  await expect(orphan.locator(THREAD_ITEM)).toHaveCount(5)
 
   const titles = await page.locator(THREAD_ITEM).allInnerTexts()
   expect(new Set(titles).size).toBe(titles.length)
@@ -126,9 +126,9 @@ test("单项目模式只有一组，作用域的会话和未选项目的会话�
   //   project are in the same group — the process serves one directory, and
   //   those conversations have nowhere else to go. ★ Every conversation of
   //   the process is in it: the scope project holds one of them, and the
-  //   other seven belong to no project.
+  //   other eight belong to no project.
   const group = page.locator(GROUP).first()
-  await expect(group.locator(THREAD_ITEM)).toHaveCount(8)
+  await expect(group.locator(THREAD_ITEM)).toHaveCount(9)
 })
 
 // ★ The sidebar is a map, and it does not say where you work.

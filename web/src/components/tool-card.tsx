@@ -121,20 +121,22 @@ export function ToolCard({ part }: { part: ToolPart }) {
     <div
       data-testid="tool-card"
       data-open={open}
-      className="bg-muted/40 my-1.5 w-full overflow-hidden rounded-lg border"
+      className="bg-card my-1.5 w-full overflow-hidden rounded-xl border"
     >
       <button
         type="button"
         data-testid="tool-card-toggle"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="text-muted-foreground hover:bg-muted/60 grid w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-3 py-2 text-left text-xs sm:grid-cols-[auto_auto_minmax(0,1fr)_auto]"
+        className="bg-muted/60 text-muted-foreground hover:bg-muted grid w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-3 py-2 text-left text-xs sm:grid-cols-[auto_auto_minmax(0,1fr)_auto]"
       >
         <ChevronRightIcon
           data-testid="tool-chevron"
           className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
         />
-        <Icon data-icon={glyph} className="size-3.5 shrink-0" />
+        <span className="tool-card-icon">
+          <Icon data-icon={glyph} className="size-3.5 shrink-0" />
+        </span>
         <span data-testid="tool-title" className="truncate font-medium">
           {title}
         </span>

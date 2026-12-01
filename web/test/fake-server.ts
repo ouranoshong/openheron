@@ -326,6 +326,16 @@ export const SCENARIOS = {
 
   multiAgentStream: ["A"],
 
+  agentWorkflow: ["A"],
+
+  agentWorkflowLive: ["A"],
+
+  agentWorkflowTempo: ["A"],
+
+  agentWorkflowNested: ["A"],
+
+  agentWorkflowFailed: ["A"],
+
   error: ["A"],
 
   // ★ agentUnavailable: the agent could not be built — the configuration is
@@ -423,6 +433,7 @@ export const THREAD_HISTORY = "55555555-5555-4555-8555-555555555555"
 export const THREAD_MULTI = "66666666-6666-4666-8666-666666666666"
 
 export const THREAD_COMPACT = "77777777-7777-4777-8777-777777777777"
+export const THREAD_NO_ROOT = "123e4567-e89b-42d3-a456-426614174999"
 
 // A session whose context holds a fraction of a percent of a very large
 // window — the case where "0 %" would be a lie.
@@ -769,6 +780,44 @@ function seedThreads(): FakeThread[] {
     { id: "m-a3", role: "assistant", content: `${MARKER_MULTI_CODER} verifying`, name: "coder" },
   ]
 
+  const noRootMessages: FakeMessage[] = [
+    { id: "nr-u1", role: "user", content: "build the feature" },
+    {
+      id: "nr-pm",
+      role: "assistant",
+      content: "delegating implementation",
+      name: "product-manager",
+      toolCalls: [
+        {
+          id: "nr-call-fe",
+          type: "function",
+          function: { name: "task", arguments: JSON.stringify({ subagent_type: "frontend-engineer" }) },
+        },
+        {
+          id: "nr-call-be",
+          type: "function",
+          function: { name: "task", arguments: JSON.stringify({ subagent_type: "backend-engineer" }) },
+        },
+      ],
+    },
+    {
+      id: "nr-fe-result",
+      role: "tool",
+      content: "[tool error] frontend failed",
+      toolCallId: "nr-call-fe",
+      metadata: { toolError: "frontend failed" },
+    },
+    {
+      id: "nr-be-result",
+      role: "tool",
+      content: "[tool error] backend failed",
+      toolCallId: "nr-call-be",
+      metadata: { toolError: "backend failed" },
+    },
+    { id: "nr-fe-msg", role: "assistant", content: "frontend done", name: "frontend-engineer" },
+    { id: "nr-be-msg", role: "assistant", content: "backend done", name: "backend-engineer" },
+  ]
+
   // A transcript that was compacted: the messages above the marker are still
   // there, and the marker itself is a message carrying the compaction
   // metadata — the way api/v2_convert.go stamps it.
@@ -826,6 +875,15 @@ function seedThreads(): FakeThread[] {
           },
         },
       },
+    },
+    {
+      threadId: THREAD_NO_ROOT,
+      title: "No root conversation",
+      createdAt: T0,
+      updatedAt: T1,
+      state: "idle" as const,
+      files: [],
+      messages: noRootMessages,
     },
     {
       threadId: THREAD_COMPACT,
@@ -1062,6 +1120,94 @@ function eventsFor(
         finished(threadId, runId),
       ]
     }
+
+    case "agentWorkflow":
+    case "agentWorkflowTempo":
+    case "agentWorkflowLive":
+      return [
+        started(threadId, runId),
+        textStart("wf-main", "assistant", "main"),
+        toolStart("wf-task", "task", "wf-main"),
+        toolArgs("wf-task", JSON.stringify({ subagent_type: "task", description: "inspect the code" })),
+        toolStart("wf-review", "task", "wf-main"),
+        toolArgs("wf-review", JSON.stringify({ subagent_type: "reviewer", description: "review the plan" })),
+        textStart("wf-task-msg", "assistant", "task"),
+        textStart("wf-review-msg", "assistant", "reviewer"),
+        {
+          type: "TOOL_CALL_START",
+          toolCallId: "wf-read",
+          toolCallName: "read_file",
+          parentMessageId: "wf-task-msg",
+          subagentRunId: "task",
+        },
+        toolArgs("wf-read", JSON.stringify({ file_path: "web/src/App.tsx" })),
+        toolEnd("wf-read"),
+        { type: "TEXT_MESSAGE_CONTENT", messageId: "wf-task-msg", delta: "MARKER-WORKFLOW-TASK ", subagentRunId: "task" },
+        { type: "TEXT_MESSAGE_CONTENT", messageId: "wf-review-msg", delta: "MARKER-WORKFLOW-REVIEW ", subagentRunId: "reviewer" },
+        {
+          type: "TOOL_CALL_RESULT",
+          toolCallId: "wf-read",
+          content: "export default function App() {}",
+          role: "tool",
+          subagentRunId: "task",
+        },
+        textEnd("wf-task-msg"),
+        textEnd("wf-review-msg"),
+        { type: "TOOL_CALL_RESULT", toolCallId: "wf-task", content: "task finished", role: "tool" },
+        { type: "TOOL_CALL_RESULT", toolCallId: "wf-review", content: "review finished", role: "tool" },
+        textStart("wf-final", "assistant", "main"),
+        textDelta("wf-final", "MARKER-WORKFLOW-DONE"),
+        textEnd("wf-final"),
+        finished(threadId, runId),
+      ]
+
+    case "agentWorkflowNested":
+      return [
+        started(threadId, runId),
+        textStart("wf-main", "assistant", "main"),
+        toolStart("wf-lead", "task", "wf-main"),
+        toolArgs("wf-lead", JSON.stringify({ subagent_type: "lead", description: "coordinate implementation" })),
+        toolStart("wf-review", "task", "wf-main"),
+        toolArgs("wf-review", JSON.stringify({ subagent_type: "reviewer", description: "review the plan" })),
+        textStart("wf-lead-msg", "assistant", "lead"),
+        textStart("wf-review-msg", "assistant", "reviewer"),
+        toolStart("wf-code", "task", "wf-lead-msg"),
+        toolArgs("wf-code", JSON.stringify({ subagent_type: "coder", description: "write the code" })),
+        textStart("wf-code-msg", "assistant", "coder"),
+        textDelta("wf-code-msg", "MARKER-WORKFLOW-NESTED"),
+        textEnd("wf-code-msg"),
+        textEnd("wf-lead-msg"),
+        textEnd("wf-review-msg"),
+        { type: "TOOL_CALL_RESULT", toolCallId: "wf-code", content: "code done", role: "tool" },
+        { type: "TOOL_CALL_RESULT", toolCallId: "wf-lead", content: "lead done", role: "tool" },
+        { type: "TOOL_CALL_RESULT", toolCallId: "wf-review", content: "review done", role: "tool" },
+        textStart("wf-final", "assistant", "main"),
+        textDelta("wf-final", "MARKER-WORKFLOW-NESTED-DONE"),
+        textEnd("wf-final"),
+        finished(threadId, runId),
+      ]
+
+    case "agentWorkflowFailed":
+      return [
+        started(threadId, runId),
+        textStart("wf-main", "assistant", "main"),
+        toolStart("wf-task", "task", "wf-main"),
+        toolArgs("wf-task", JSON.stringify({ subagent_type: "task", description: "run a command" })),
+        textStart("wf-task-msg", "assistant", "task"),
+        {
+          type: "TOOL_CALL_START",
+          toolCallId: "wf-run",
+          toolCallName: "execute",
+          parentMessageId: "wf-task-msg",
+          subagentRunId: "task",
+        },
+        toolEnd("wf-run"),
+        { type: "TOOL_CALL_RESULT", toolCallId: "wf-run", content: "[tool error] command failed", role: "tool", subagentRunId: "task" },
+        { type: "CUSTOM", name: "tool_failed", value: { tool_call_id: "wf-run", tool_name: "execute", error: "command failed" } },
+        { type: "CUSTOM", name: "tool_failed", value: { tool_call_id: "wf-task", tool_name: "task", error: "delegation failed" } },
+        textEnd("wf-task-msg"),
+        finished(threadId, runId),
+      ]
 
     case "streaming": {
       const out: RunEvent[] = [started(threadId, runId), textStart("m-1", "assistant")]
@@ -2599,47 +2745,72 @@ export function startFakeServer(port = 0): FakeServer {
       return sse(stream)
     }
 
+    let cancelled = false
     const stream = new ReadableStream<Uint8Array>({
       start(c) {
         const events = eventsFor(scenario, thread!.threadId, marker, runId)
+        const startedAt = new Date().toISOString()
+        const complete = () => {
+          if (cancelled) return
+          // ★ The run is a row in the ledger — the client scans it to learn
+          //   whether its run is still going.
+          //
+          //   A scenario that keeps the session busy leaves the run open:
+          //   the session's state and the ledger must agree, or the client
+          //   gets two different answers to the same question.
+          thread!.runs = [
+            ...(thread!.runs ?? []),
+            {
+              runId,
+              state: stillRunning ? "running" : "completed",
+              kind: "query",
+              startedAt,
+              ...(stillRunning ? {} : { endedAt: new Date().toISOString() }),
+              events,
+              messageId: assistantMsg.id,
+            },
+          ]
+          const fin = events.at(-1)
+          const hits = fin?.outcome?.type === "interrupt" ? (fin.outcome.interrupts ?? []) : []
+          if (hits.length > 0) {
+            thread!.state = "waiting_approval"
+            thread!.pendings = pendingsFrom(hits)
+          } else if (scenario === "busySession") {
+            // ★ The session keeps its live turn: the stream stays open and
+            //   the state stays "running", so the next run meets the gate.
+            thread!.state = "running"
+          } else {
+            thread!.state = "idle"
+          }
+          thread!.usage = USAGE
+          if (scenario !== "slowRun" && scenario !== "busySession") c.close()
+        }
+
+        if (scenario === "agentWorkflowLive" || scenario === "agentWorkflowTempo") {
+          let index = 0
+          const tick = () => {
+            if (cancelled) return
+            if (index >= events.length) {
+              complete()
+              return
+            }
+            const ev = events[index++]!
+            applyToMessage(assistantMsg, ev)
+            c.enqueue(encode(ev))
+            setTimeout(tick, scenario === "agentWorkflowTempo" ? 1000 : 220)
+          }
+          tick()
+          return
+        }
+
         for (const ev of events) {
           applyToMessage(assistantMsg, ev)
           c.enqueue(encode(ev))
         }
-        // ★ The run is a row in the ledger — the client scans it to learn
-        //   whether its run is still going.
-        //
-        //   A scenario that keeps the session busy leaves the run open:
-        //   the session's state and the ledger must agree, or the client
-        //   gets two different answers to the same question.
-        thread!.runs = [
-          ...(thread!.runs ?? []),
-          {
-            runId,
-            state: stillRunning ? "running" : "completed",
-            kind: "query",
-            startedAt: new Date().toISOString(),
-            ...(stillRunning ? {} : { endedAt: new Date().toISOString() }),
-            events,
-            messageId: assistantMsg.id,
-          },
-        ]
-        const fin = events.at(-1)
-        const hits = fin?.outcome?.type === "interrupt" ? (fin.outcome.interrupts ?? []) : []
-        if (hits.length > 0) {
-          thread!.state = "waiting_approval"
-          thread!.pendings = pendingsFrom(hits)
-        } else if (scenario === "busySession") {
-          // ★ The session keeps its live turn: the stream stays open and
-          //   the state stays "running", so the next run meets the gate.
-          thread!.state = "running"
-        } else {
-          thread!.state = "idle"
-        }
-        thread!.usage = USAGE
-        if (scenario !== "slowRun" && scenario !== "busySession") c.close()
+        complete()
       },
       cancel() {
+        cancelled = true
         if (thread && thread.state === "running") thread.state = "idle"
       },
     })

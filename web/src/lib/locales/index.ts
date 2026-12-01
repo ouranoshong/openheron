@@ -20,6 +20,7 @@ import { projects } from "./parts/projects"
 import { composer } from "./parts/composer"
 import { messages } from "./parts/messages"
 import { settings } from "./parts/settings"
+import { workflow } from "./parts/workflow"
 
 /** Every string the interface can show. */
 export const catalog = {
@@ -31,6 +32,7 @@ export const catalog = {
   ...composer,
   ...messages,
   ...settings,
+  ...workflow,
 }
 
 /** The key of one string. */

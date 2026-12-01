@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>openheron · 消息 / 动画切换 Demo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-2: #f0f3f7;
+      --surface-3: #e8edf4;
+      --fg: #202632;
+      --muted: #6b7688;
+      --line: #dce2ea;
+      --primary: #3978d5;
+      --primary-soft: #eaf3ff;
+      --info: #4a92e8;
+      --success: #2f9d70;
+      --success-soft: #e9f8f0;
+      --warning: #c58a2b;
+      --warning-soft: #fff6e5;
+      --danger: #d35b63;
+      --danger-soft: #fff0f1;
+      --shadow: 0 12px 36px rgb(31 42 58 / 8%);
+      --radius: 14px;
+      --font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    html { color-scheme: light; }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0d1117;
+      --surface: #151b24;
+      --surface-2: #1b222d;
+      --surface-3: #242d3b;
+      --fg: #e6ebf2;
+      --muted: #94a1b5;
+      --line: #2a3342;
+      --primary: #6ea8f0;
+      --primary-soft: rgb(110 168 240 / 16%);
+      --info: #6ea8f0;
+      --success: #4cc38a;
+      --success-soft: rgb(76 195 138 / 16%);
+      --warning: #d9a441;
+      --warning-soft: rgb(217 164 65 / 16%);
+      --danger: #e0707a;
+      --danger-soft: rgb(224 112 122 / 16%);
+      --shadow: 0 12px 36px rgb(0 0 0 / 45%);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font);
+      font-size: 14px;
+    }
+    button { font: inherit; }
+    button:focus-visible { outline: 3px solid color-mix(in oklch, var(--primary) 35%, transparent); outline-offset: 2px; }
+
+    .app { display: flex; height: 100dvh; overflow: hidden; }
+    .sidebar {
+      width: 248px;
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      padding: 14px 12px;
+      border-right: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .new-thread {
+      display: flex; align-items: center; gap: 8px;
+      width: 100%; padding: 10px 12px;
+      border: 1px solid var(--line); border-radius: 10px;
+      background: var(--surface); color: var(--fg); cursor: pointer;
+    }
+    .new-thread:hover { background: var(--surface-2); }
+    .nav-label { margin: 22px 10px 8px; color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    .thread-list { display: grid; gap: 4px; }
+    .thread {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 10px; border-radius: 9px; color: var(--muted); cursor: pointer;
+    }
+    .thread:hover { background: var(--surface-2); color: var(--fg); }
+    .thread.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+    .thread-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; }
+    .sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+
+    .workspace { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+    .topbar {
+      position: relative;
+      height: 60px; flex: 0 0 auto;
+      display: flex; align-items: center; gap: 16px;
+      padding: 0 22px; border-bottom: 1px solid var(--line); background: var(--surface);
+    }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; letter-spacing: -.02em; }
+    .brand-mark { width: 26px; height: 26px; color: var(--primary); }
+    .demo-badge {
+      padding: 3px 7px; border: 1px solid var(--line); border-radius: 999px;
+      color: var(--muted); font-size: 10px; letter-spacing: .08em;
+    }
+    .view-switch {
+      position: absolute; left: 50%; transform: translateX(-50%);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2);
+    }
+    .view-switch button {
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      min-width: 118px; padding: 8px 14px; white-space: nowrap;
+      border: 0; border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer;
+    }
+    .view-switch button[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 2px 8px rgb(31 42 58 / 8%); }
+    .view-switch svg { width: 16px; height: 16px; }
+    .top-actions { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+    .theme-toggle {
+      margin-left: auto;
+      display: grid; width: 34px; height: 34px; place-items: center;
+      border: 1px solid var(--line); border-radius: 10px;
+      background: var(--surface); color: var(--muted); cursor: pointer;
+    }
+    .theme-toggle:hover { background: var(--surface-2); color: var(--fg); }
+    .theme-toggle svg { width: 17px; height: 17px; }
+    .theme-toggle .icon-moon { display: none; }
+    html[data-theme="dark"] .theme-toggle .icon-sun { display: none; }
+    html[data-theme="dark"] .theme-toggle .icon-moon { display: block; }
+    .live-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+    .live-pill i { width: 6px; height: 6px; border-radius: 50%; background: var(--info); box-shadow: 0 0 0 4px color-mix(in oklch, var(--info) 12%, transparent); }
+
+    .view-panel { min-height: 0; flex: 1; display: flex; flex-direction: column; }
+    .view-panel[hidden] { display: none; }
+    .messages-view { position: relative; }
+    .agent-filter {
+      position: absolute; z-index: 5; top: 16px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 4px;
+      max-width: calc(100% - 48px); padding: 4px;
+      border: 1px solid var(--line); border-radius: 11px;
+      background: color-mix(in oklch, var(--surface) 90%, transparent);
+      box-shadow: var(--shadow); backdrop-filter: blur(12px);
+    }
+    .agent-filter button {
+      padding: 6px 10px; border: 0; border-radius: 7px;
+      background: transparent; color: var(--muted); cursor: pointer; font-size: 12px;
+    }
+    .agent-filter button:hover { background: var(--surface-2); color: var(--fg); }
+    .agent-filter button[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+
+    .chat-scroll { min-height: 0; flex: 1; overflow-y: auto; }
+    .chat-column { width: min(880px, calc(100% - 48px)); margin: 0 auto; padding: 38px 0 28px; }
+    .eyebrow { color: var(--muted); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+    .user-row { display: flex; justify-content: flex-end; margin: 18px 0 26px; }
+    .user-bubble { max-width: 78%; padding: 12px 16px; border-radius: 18px 18px 4px 18px; background: var(--surface-3); font-size: 13px; line-height: 1.7; }
+    .message { margin: 0 0 24px; }
+    .message-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--muted); font-size: 11px; }
+    .agent-tag { padding: 2px 7px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+    .message-body { font-size: 13px; line-height: 1.8; }
+    .message-body h1 { font-size: 18px; }
+    .message-body h2 { font-size: 16px; }
+    .message-body h3 { font-size: 14px; }
+    .message-body h4, .message-body h5, .message-body h6 { font-size: 13px; }
+    .message-body pre, .message-body table { font-size: 13px; }
+    .message-body p { margin: 0 0 10px; }
+    .tool-card { margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+    .tool-head { display: flex; align-items: center; gap: 9px; padding: 11px 13px; background: var(--surface-2); }
+    .tool-icon { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 8px; background: var(--surface); color: var(--primary); }
+    .tool-name { font-weight: 600; }
+    .tool-path { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .tool-status { margin-left: auto; color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+    .tool-body { padding: 12px 13px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.7; }
+    .child-message { margin-left: 22px; padding-left: 16px; border-left: 2px solid var(--line); }
+
+    .composer-wrap { flex: 0 0 auto; padding: 12px 24px 20px; background: linear-gradient(to top, var(--bg) 72%, transparent); }
+    .composer-status { width: min(880px, calc(100% - 48px)); margin: 0 0 6px max(0px, calc((100% - 880px) / 2)); display: flex; justify-content: flex-start; }
+    .composer { width: min(880px, calc(100% - 48px)); margin: 0 0 0 max(0px, calc((100% - 880px) / 2)); display: flex; align-items: flex-end; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
+    .composer textarea { min-height: 28px; max-height: 120px; flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; font-size: 13px; line-height: 1.6; }
+    .icon-button { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); cursor: pointer; }
+    .send-button { display: grid; width: 36px; height: 36px; place-items: center; border: 0; border-radius: 10px; background: var(--primary); color: white; cursor: pointer; }
+
+    .animation-view {
+      /* The scene carries its own palette per theme: a paper star chart by day, deep space by night. */
+      --bg: #eef2f8; --surface: #ffffff; --surface-2: #f1f5fb; --surface-3: #e7edf6;
+      --fg: #1d2534; --muted: #5d6b81; --line: rgb(28 40 64 / 16%);
+      --primary: #3978d5; --primary-soft: #e3eeff;
+      --info: #2f7fd6; --success: #2f9d70; --warning: #b07d24; --danger: #c94f58;
+      --orb-border: rgb(24 34 56 / 14%); --badge-fg: #ffffff; --glow: 16%;
+      --space-a: rgb(57 120 213 / 9%); --space-b: rgb(150 118 222 / 8%); --space-c: rgb(122 168 60 / 7%);
+      position: relative; overflow: hidden; color: var(--fg);
+      background:
+        radial-gradient(circle at 68% 28%, var(--space-a), transparent 34%),
+        radial-gradient(circle at 30% 72%, var(--space-b), transparent 36%),
+        radial-gradient(circle at 50% 50%, var(--space-c), transparent 30%),
+        var(--bg);
+    }
+    html[data-theme="dark"] .animation-view {
+      --bg: #070b18; --surface: #101827; --surface-2: #162033; --surface-3: #1b2942;
+      --fg: #edf3ff; --muted: #93a4c3; --line: rgb(148 163 184 / 18%);
+      --primary: #8ab6f2; --primary-soft: rgb(122 168 240 / 18%);
+      --info: #56c8f5; --success: #5ed6a4; --warning: #e5b45b; --danger: #ef7b84;
+      --orb-border: rgb(255 255 255 / 10%); --badge-fg: #040319; --glow: 45%;
+      --space-a: rgb(86 200 245 / 10%); --space-b: rgb(195 154 245 / 9%); --space-c: rgb(220 253 53 / 5%);
+    }
+    .animation-toolbar { position: absolute; z-index: 3; top: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in oklch, var(--surface) 92%, transparent); box-shadow: var(--shadow); backdrop-filter: blur(10px); }
+    .animation-toolbar button { padding: 7px 11px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; }
+    .animation-toolbar button[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+    .animation-caption { position: absolute; z-index: 3; left: 24px; bottom: 20px; max-width: 320px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .animation-caption strong { display: block; margin-bottom: 3px; color: var(--fg); font-size: 13px; }
+    .animation-legend { position: absolute; z-index: 3; top: 20px; right: 24px; display: flex; gap: 12px; color: var(--muted); font-size: 11px; }
+    .animation-legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .animation-legend i { width: 7px; height: 7px; border-radius: 50%; }
+    .animation-stream {
+      position: absolute; z-index: 4; right: 24px; bottom: 20px;
+      width: min(340px, calc(100% - 48px));
+      overflow: hidden;
+      border: 1px solid var(--line); border-radius: 14px;
+      background: color-mix(in oklch, var(--surface) 90%, transparent);
+      box-shadow: var(--shadow); backdrop-filter: blur(14px);
+    }
+    .animation-stream-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
+    .animation-stream-toggle:hover { background: color-mix(in oklch, var(--surface-2) 55%, transparent); }
+    .animation-stream-title { display: flex; align-items: center; gap: 7px; color: var(--fg); font-size: 12px; font-weight: 700; }
+    .animation-stream-title i { width: 6px; height: 6px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 3px color-mix(in oklch, var(--success) 14%, transparent); animation: stream-pulse 1.8s ease-in-out infinite; }
+    .animation-stream-actions { display: flex; align-items: center; gap: 7px; color: var(--muted); }
+    .animation-stream-live { font-size: 9px; letter-spacing: .12em; }
+    .animation-stream-hint { font-size: 10px; }
+    .stream-chevron { width: 14px; height: 14px; transition: transform .2s ease; }
+    .animation-stream.is-open { display: flex; flex-direction: column; max-height: min(520px, calc(100% - 100px)); }
+    .animation-stream.is-open .animation-stream-list { display: none; }
+    .animation-stream.is-open .stream-chevron { transform: rotate(180deg); }
+    .animation-stream.is-open .animation-stream-hint { display: none; }
+    .animation-stream-detail { display: none; min-height: 0; }
+    .animation-stream.is-open .animation-stream-detail { display: flex; flex-direction: column; }
+    .stream-detail-head { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px 6px; color: var(--muted); font-size: 9px; }
+    .stream-detail-list { min-height: 0; overflow-y: auto; padding: 4px 12px 12px; }
+    .stream-detail-list .user-bubble { max-width: 100%; padding: 8px 10px; font-size: 10px; line-height: 1.55; }
+    .stream-detail-list .message { margin: 0 0 12px; }
+    .stream-detail-list .message-head { margin-bottom: 4px; font-size: 9px; }
+    .stream-detail-list .message-body { font-size: 10px; line-height: 1.55; }
+    .stream-detail-list .message-body h1 { font-size: 14px; }
+    .stream-detail-list .message-body h2 { font-size: 13px; }
+    .stream-detail-list .message-body h3 { font-size: 12px; }
+    .stream-detail-list .message-body h4,
+    .stream-detail-list .message-body h5,
+    .stream-detail-list .message-body h6 { font-size: 10px; }
+    .stream-detail-list .message-body pre,
+    .stream-detail-list .message-body table { font-size: 10px; }
+    .stream-detail-list .message-body p { margin-bottom: 4px; }
+    .stream-detail-list .child-message { margin-left: 8px; padding-left: 9px; }
+    .stream-detail-list .tool-card { margin: 6px 0; }
+    .stream-detail-list .tool-head { padding: 7px 8px; }
+    .stream-detail-list .tool-path,
+    .stream-detail-list .tool-status { font-size: 8px; }
+    .stream-detail-list .tool-body { padding: 7px 8px; font-size: 9px; }
+    .animation-stream-list { display: flex; flex-direction: column; max-height: 216px; overflow-y: auto; }
+    .stream-item { display: flex; gap: 9px; padding: 9px 12px; border-bottom: 1px solid color-mix(in oklch, var(--line) 70%, transparent); animation: stream-in .3s ease-out both; }
+    .stream-item:last-child { border-bottom: 0; }
+    .stream-dot { flex: 0 0 auto; width: 7px; height: 7px; margin-top: 4px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 3px color-mix(in oklch, var(--dot) 12%, transparent); }
+    .stream-content { min-width: 0; flex: 1; }
+    .stream-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .stream-meta strong { color: var(--fg); font-size: 11px; }
+    .stream-meta span { color: var(--muted); font-size: 10px; }
+    .stream-content p { margin: 2px 0 0; overflow: hidden; color: var(--muted); font-size: 11px; line-height: 1.5; white-space: nowrap; text-overflow: ellipsis; }
+    @keyframes stream-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+    @keyframes stream-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .flow-stage { position: absolute; inset: 0; }
+    #flow-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .flow-node {
+      position: absolute; z-index: 2;
+      display: flex; flex-direction: column; align-items: center; gap: 7px;
+      width: max-content; min-width: 0; max-width: none; padding: 0;
+      border: 0; background: transparent; box-shadow: none;
+      transform: translate(-50%, -50%);
+      transition: opacity .25s ease, filter .25s ease;
+    }
+    .flow-node.root { gap: 8px; }
+    .flow-node[data-phase="queued"], .flow-node[data-phase="aborted"] { opacity: .48; filter: saturate(.55); }
+    .flow-avatar {
+      position: relative; display: grid; place-items: center;
+      width: 64px; height: 64px; flex: 0 0 auto;
+      border-radius: 50%; background: color-mix(in oklch, var(--surface) 72%, transparent);
+      border: 1px solid var(--orb-border);
+      box-shadow:
+        0 14px 30px color-mix(in oklch, var(--orb-color, var(--info)) 22%, transparent),
+        inset 0 0 0 1px var(--orb-border);
+      transition: box-shadow .25s ease, transform .25s ease;
+    }
+    .flow-node[data-node="main"] { --node-scale: 1; }
+    .flow-node[data-node="task"] { --node-scale: .74; --orb-color: #56c8f5; }
+    .flow-node[data-node="reviewer"] { --node-scale: .6; --orb-color: #c39af5; }
+    .flow-node[data-node="coder"] { --node-scale: .48; --orb-color: #5ed6a4; }
+    /* Spin period is proportional to size: the heavier the body, the slower it turns. */
+    .brand-tile svg {
+      width: 76%; height: 76%;
+      animation: logo-spin calc(30s * var(--node-scale, 1)) linear infinite;
+      transform-origin: center;
+    }
+    .flow-node[data-node="reviewer"] .brand-tile svg { animation-direction: reverse; }
+    .flow-avatar {
+      width: calc(84px * var(--node-scale, 1));
+      height: calc(84px * var(--node-scale, 1));
+    }
+    .flow-node.root .flow-avatar {
+      box-shadow:
+        0 18px 38px color-mix(in oklch, var(--primary) 24%, transparent),
+        inset 0 0 0 1px var(--orb-border);
+    }
+    /* The halo breathes instead of sitting still; its period scales with the body, like every other motion here. */
+    .flow-halo {
+      position: absolute; inset: -7px; border-radius: 50%;
+      border: 7px solid color-mix(in oklch, var(--orb-color, var(--primary)) 12%, transparent);
+      animation: halo-pulse calc(3.6s * var(--node-scale, 1)) ease-in-out infinite;
+      pointer-events: none;
+    }
+    .flow-node[data-node="reviewer"] .flow-halo { animation-delay: -1.1s; }
+    .flow-node[data-node="coder"] .flow-halo { animation-delay: -1.9s; }
+    .flow-node.root .flow-halo { animation-delay: -.5s; }
+    @keyframes halo-pulse {
+      0%, 100% { transform: scale(1); opacity: .95; }
+      50% { transform: scale(1.28); opacity: .3; }
+    }
+    .flow-avatar::before {
+      content: ""; position: absolute; inset: -9px;
+      border: 1px dashed color-mix(in oklch, var(--orb-color, var(--info)) 55%, transparent);
+      border-radius: 50%; opacity: 0; transition: opacity .2s ease;
+    }
+    .flow-avatar::after {
+      content: none; position: absolute; right: -1px; bottom: -1px;
+      display: grid; width: 17px; height: 17px; place-items: center;
+      border: 3px solid var(--bg); border-radius: 50%;
+      background: var(--muted); color: var(--badge-fg); font-size: 9px; font-weight: 900;
+    }
+    .flow-node[data-phase="thinking"] .flow-avatar::before,
+    .flow-node[data-phase="delegating"] .flow-avatar::before,
+    .flow-node[data-phase="waiting_child"] .flow-avatar::before,
+    .flow-node[data-phase="tool_running"] .flow-avatar::before {
+      opacity: .7; animation: orbit calc(18s * var(--node-scale, 1)) linear infinite;
+    }
+    .flow-node[data-phase="completed"] .flow-avatar::after { content: "✓"; background: var(--success); }
+    .flow-node[data-phase="failed"] .flow-avatar::after { content: "!"; background: var(--danger); }
+    .flow-node[data-phase="waiting_approval"] .flow-avatar::after { content: "…"; background: var(--warning); }
+    .flow-node[data-phase="aborted"] .flow-avatar::after { content: "■"; background: var(--muted); font-size: 7px; }
+    .flow-node[data-phase="thinking"]::before,
+    .flow-node[data-phase="delegating"]::before,
+    .flow-node[data-phase="tool_running"]::before {
+      content: ""; position: absolute; top: -13px; left: 50%;
+      width: 4px; height: 4px; border-radius: 50%; background: var(--orb-color, var(--info));
+      box-shadow: 8px 0 0 color-mix(in oklch, var(--orb-color, var(--info)) 75%, transparent), 16px 0 0 color-mix(in oklch, var(--orb-color, var(--info)) 45%, transparent);
+      animation: thought 1.35s ease-in-out infinite;
+    }
+    .flow-node[data-phase="thinking"] .flow-avatar,
+    .flow-node[data-phase="delegating"] .flow-avatar { animation: float 2.1s ease-in-out infinite; }
+    .flow-node[data-phase="tool_running"] .flow-avatar { animation: float .85s ease-in-out infinite; }
+    .flow-node[data-node="reviewer"] .flow-avatar { animation-delay: -.45s; }
+    .flow-node[data-node="coder"] .flow-avatar { animation-delay: -.8s; }
+    .flow-node.root .flow-avatar { animation-delay: -.2s; }
+    .flow-name { font-size: 13px; font-weight: 800; letter-spacing: -.01em; text-shadow: 0 0 14px color-mix(in oklch, var(--orb-color, var(--info)) var(--glow, 45%), transparent); }
+    .flow-node.root .flow-name { font-size: 14px; }
+    .flow-status { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 2px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .flow-status i { width: 5px; height: 5px; border-radius: 50%; background: var(--orb-color, var(--info)); }
+    .flow-node[data-phase="completed"] .flow-status i { background: var(--success); }
+    .flow-node[data-phase="failed"] .flow-status i { background: var(--danger); }
+    .flow-node[data-phase="waiting_approval"] .flow-status i { background: var(--warning); }
+    .flow-node[data-phase="queued"] .flow-status i, .flow-node[data-phase="aborted"] .flow-status i { background: var(--muted); }
+
+    @keyframes float { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-5px) rotate(1.5deg); } }
+    @keyframes orbit { to { transform: rotate(360deg); } }
+    @keyframes logo-spin { to { transform: rotate(360deg); } }
+    @keyframes thought { 0%, 100% { opacity: .35; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+
+    @media (max-width: 900px) {
+      .sidebar { display: none; }
+      .topbar { padding: 0 14px; }
+      .brand span, .demo-badge { display: none; }
+      .view-switch button { min-width: 96px; padding-inline: 10px; }
+    }
+    @media (max-width: 620px) {
+      .top-actions { display: none; }
+      .agent-filter { top: 10px; left: 50%; max-width: calc(100% - 24px); overflow-x: auto; }
+      .agent-filter button { padding-inline: 8px; white-space: nowrap; }
+      .chat-column { width: calc(100% - 28px); padding-top: 22px; }
+      .user-bubble { max-width: 92%; }
+      .child-message { margin-left: 8px; padding-left: 10px; }
+      .composer-wrap { padding: 8px 12px 12px; }
+      .composer-status, .composer { width: calc(100% - 4px); margin-left: 2px; margin-right: 0; }
+      .animation-toolbar { top: 12px; max-width: calc(100% - 24px); overflow-x: auto; }
+      .animation-toolbar button { padding-inline: 8px; white-space: nowrap; }
+      .animation-caption { display: none; }
+      .animation-legend { display: none; }
+      .animation-stream { left: 12px; right: 12px; bottom: 12px; width: auto; }
+      .animation-stream-list { max-height: 150px; }
+      .animation-stream.is-open { max-height: calc(100% - 150px); }
+      .flow-node { gap: 5px; }
+      .flow-avatar { width: calc(64px * var(--node-scale, 1)); height: calc(64px * var(--node-scale, 1)); }
+      .flow-name, .flow-node.root .flow-name { font-size: 12px; }
+      .flow-status { font-size: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <linearGradient id="brand-lime" x1="3" y1="3" x2="45" y2="45" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#e6ff5c"/><stop offset=".55" stop-color="#dcfd35"/><stop offset="1" stop-color="#8fe3ff"/>
+      </linearGradient>
+      <linearGradient id="brand-cyan" x1="3" y1="3" x2="45" y2="45" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#8fe3ff"/><stop offset=".55" stop-color="#56c8f5"/><stop offset="1" stop-color="#6f8cff"/>
+      </linearGradient>
+      <linearGradient id="brand-violet" x1="3" y1="3" x2="45" y2="45" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#e3c6ff"/><stop offset=".55" stop-color="#c39af5"/><stop offset="1" stop-color="#8fb6ff"/>
+      </linearGradient>
+      <linearGradient id="brand-green" x1="3" y1="3" x2="45" y2="45" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#d8ff8a"/><stop offset=".55" stop-color="#8fe3ff"/><stop offset="1" stop-color="#5ed6a4"/>
+      </linearGradient>
+      <symbol id="openheron-mark" viewBox="0 0 48 48">
+        <g stroke="#040319" stroke-width="1.8" stroke-linejoin="round">
+          <path d="M12 11.5L43 8L12 17Z" fill="var(--brand-fill, url(#brand-lime))"/>
+          <path d="M12.5 16L19 16.4C19.4 24 19.8 32 20.6 41H13.6C13.8 32 13 24 12.5 16Z" fill="var(--brand-fill, url(#brand-lime))"/>
+          <rect x="28" y="13" width="6.6" height="28" rx="1.4" fill="var(--brand-fill, url(#brand-lime))"/>
+          <rect x="12.5" y="24" width="15.5" height="6.6" rx="1.4" fill="var(--brand-fill, url(#brand-lime))"/>
+        </g>
+        <circle cx="17.6" cy="13.4" r="1.55" fill="#040319"/>
+        <path d="M34.6 27.3H40V17.5" fill="none" stroke="var(--brand-fill, url(#brand-lime))" stroke-width="1.9"/>
+        <circle cx="42.6" cy="17.5" r="2.2" fill="#040319"/>
+        <circle cx="42.6" cy="17.5" r="1.7" fill="var(--brand-fill, url(#brand-lime))"/>
+      </symbol>
+    </defs>
+  </svg>
+  <div class="app">
+    <aside class="sidebar">
+      <button class="new-thread" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        新对话
+      </button>
+      <div class="nav-label">最近对话</div>
+      <div class="thread-list">
+        <div class="thread active"><span class="thread-dot"></span>检查前端组件</div>
+        <div class="thread"><span class="thread-dot"></span>重构事件流</div>
+        <div class="thread"><span class="thread-dot"></span>代理配置排查</div>
+        <div class="thread"><span class="thread-dot"></span>整理发布说明</div>
+      </div>
+      <div class="sidebar-footer">openheron · HTML demo</div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><use href="#openheron-mark"/></svg>
+          <span>openheron</span>
+        </div>
+        <span class="demo-badge">HTML DEMO</span>
+        <div class="view-switch" role="tablist" aria-label="工作区视图">
+          <button id="tab-messages" type="button" role="tab" aria-selected="true" data-view="messages">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
+            沟通消息
+          </button>
+          <button id="tab-animation" type="button" role="tab" aria-selected="false" data-view="animation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M9 6h6M6 9v6"/></svg>
+            动画演示
+          </button>
+        </div>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换黑白主题" title="切换黑白主题">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
+      </header>
+
+      <section id="messages-view" class="view-panel messages-view" role="tabpanel" aria-labelledby="tab-messages">
+        <div class="agent-filter" role="group" aria-label="按 agent 筛选消息">
+          <button type="button" data-agent="all" aria-pressed="true">全部</button>
+          <button type="button" data-agent="main" aria-pressed="false">main</button>
+          <button type="button" data-agent="task" aria-pressed="false">task</button>
+          <button type="button" data-agent="reviewer" aria-pressed="false">reviewer</button>
+        </div>
+        <div class="chat-scroll">
+          <div class="chat-column">
+            <div class="eyebrow">当前轮次</div>
+            <div class="user-row"><div class="user-bubble">帮我检查 <code>web/src/App.tsx</code>，再让 reviewer 看看组件边界有没有问题。</div></div>
+
+            <article class="message" data-agent="main">
+              <div class="message-head"><span class="agent-tag">main</span><span>正在协调任务</span></div>
+              <div class="message-body">
+                <p>我会把检查拆成两条线：<strong>task</strong> 负责读取和分析代码，<strong>reviewer</strong> 同时检查组件边界与状态管理。</p>
+                <div class="tool-card">
+                  <div class="tool-head">
+                    <span class="tool-icon">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z"/></svg>
+                    </span>
+                    <span class="tool-name">task</span>
+                    <span class="tool-path">subagent_type: task / reviewer</span>
+                    <span class="tool-status">running</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="message child-message" data-agent="task">
+              <div class="message-head"><span class="agent-tag">task</span><span>正在读取文件</span></div>
+              <div class="message-body">
+                <p>我先查看入口组件和状态装配，随后把关键路径交给 reviewer。</p>
+                <div class="tool-card">
+                  <div class="tool-head">
+                    <span class="tool-icon">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h11l5 5v11H4z"/><path d="M15 4v5h5"/></svg>
+                    </span>
+                    <span class="tool-name">read_file</span>
+                    <span class="tool-path">web/src/App.tsx</span>
+                    <span class="tool-status">running</span>
+                  </div>
+                  <div class="tool-body">export default function App() {<br>&nbsp;&nbsp;return &lt;Shell /&gt;<br>}</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="message child-message" data-agent="reviewer">
+              <div class="message-head"><span class="agent-tag">reviewer</span><span>正在检查</span></div>
+              <div class="message-body"><p>我会重点看组件边界、store selector 的引用稳定性，以及事件归并是否会产生额外渲染。</p></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="animation-view" class="view-panel animation-view" role="tabpanel" aria-labelledby="tab-animation" hidden>
+        <div class="animation-toolbar" role="group" aria-label="动画状态">
+          <button type="button" data-state="thinking" aria-pressed="false">思考</button>
+          <button type="button" data-state="running" aria-pressed="true">执行</button>
+          <button type="button" data-state="approval" aria-pressed="false">审批</button>
+          <button type="button" data-state="done" aria-pressed="false">完成</button>
+          <button type="button" data-state="error" aria-pressed="false">失败</button>
+        </div>
+        <div class="flow-stage" id="flow-stage">
+          <canvas id="flow-canvas" aria-hidden="true"></canvas>
+          <div class="flow-node root" data-node="main" data-phase="waiting_child">
+            <span class="flow-avatar brand-tile" style="--brand-fill:url(#brand-lime)"><i class="flow-halo"></i><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#openheron-mark"/></svg></span>
+            <div><div class="flow-name">main</div><div class="flow-status"><i></i><span>等待子专家</span></div></div>
+          </div>
+          <div class="flow-node" data-node="task" data-phase="tool_running">
+            <span class="flow-avatar brand-tile" style="--brand-fill:url(#brand-cyan)"><i class="flow-halo"></i><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#openheron-mark"/></svg></span>
+            <div><div class="flow-name">task</div><div class="flow-status"><i></i><span>使用 read_file</span></div></div>
+          </div>
+          <div class="flow-node" data-node="reviewer" data-phase="thinking">
+            <span class="flow-avatar brand-tile" style="--brand-fill:url(#brand-violet)"><i class="flow-halo"></i><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#openheron-mark"/></svg></span>
+            <div><div class="flow-name">reviewer</div><div class="flow-status"><i></i><span>思考中</span></div></div>
+          </div>
+          <div class="flow-node" data-node="coder" data-phase="thinking">
+            <span class="flow-avatar brand-tile" style="--brand-fill:url(#brand-green)"><i class="flow-halo"></i><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#openheron-mark"/></svg></span>
+            <div><div class="flow-name">coder</div><div class="flow-status"><i></i><span>思考中</span></div></div>
+          </div>
+        </div>
+        <div class="animation-caption"><strong>父子 agent 工作流</strong>主 agent 居中协调，子 agent 按任务分支展开；流光表示当前正在传递的数据。</div>
+        <div class="animation-legend">
+          <span><i style="background:var(--info)"></i>执行中</span>
+          <span><i style="background:var(--warning)"></i>等待审批</span>
+          <span><i style="background:var(--success)"></i>已完成</span>
+          <span><i style="background:var(--danger)"></i>失败</span>
+        </div>
+        <div class="animation-stream" aria-live="polite">
+          <button class="animation-stream-toggle" type="button" aria-expanded="false" aria-controls="animation-stream-detail">
+            <span class="animation-stream-title"><i></i>消息流</span>
+            <span class="animation-stream-actions">
+              <span class="animation-stream-live">LIVE</span>
+              <span class="animation-stream-hint">点击展开</span>
+              <svg class="stream-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </span>
+          </button>
+          <div class="animation-stream-list">
+            <div class="stream-item" data-stream-agent="main">
+              <span class="stream-dot" style="--dot:#dcfd35"></span>
+              <div class="stream-content"><div class="stream-meta"><strong>main</strong><span>协调中</span></div><p>正在拆分任务并派发给子 agent</p></div>
+            </div>
+            <div class="stream-item" data-stream-agent="task">
+              <span class="stream-dot" style="--dot:#38bdf8"></span>
+              <div class="stream-content"><div class="stream-meta"><strong>task</strong><span>执行中</span></div><p>使用 read_file · web/src/App.tsx</p></div>
+            </div>
+            <div class="stream-item" data-stream-agent="reviewer">
+              <span class="stream-dot" style="--dot:#a78bfa"></span>
+              <div class="stream-content"><div class="stream-meta"><strong>reviewer</strong><span>思考中</span></div><p>检查组件边界与状态管理</p></div>
+            </div>
+            <div class="stream-item" data-stream-agent="coder">
+              <span class="stream-dot" style="--dot:#34d399"></span>
+              <div class="stream-content"><div class="stream-meta"><strong>coder</strong><span>思考中</span></div><p>等待任务输入，准备修改代码</p></div>
+            </div>
+          </div>
+          <div class="animation-stream-detail" id="animation-stream-detail">
+            <div class="stream-detail-head"><span>当前轮消息</span><span id="stream-detail-count"></span></div>
+            <div class="stream-detail-list" id="stream-detail-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="composer-wrap">
+        <div class="composer-status"><span class="live-pill"><i></i> 运行中</span></div>
+        <div class="composer">
+          <button class="icon-button" type="button" aria-label="添加附件">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-2 2v-9.5A8.5 8.5 0 0 1 10.5 4H13"/><path d="M8 12h8M12 8v8"/></svg>
+          </button>
+          <textarea aria-label="消息输入" placeholder="继续描述你的问题…"></textarea>
+          <button class="send-button" type="button" aria-label="发送消息">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const tabs = [...document.querySelectorAll("[data-view]")];
+    const messagesView = document.getElementById("messages-view");
+    const animationView = document.getElementById("animation-view");
+    const stateButtons = [...document.querySelectorAll("[data-state]")];
+    const agentButtons = [...document.querySelectorAll("[data-agent]")];
+    const agentMessages = [...document.querySelectorAll(".message[data-agent]")];
+    const stage = document.getElementById("flow-stage");
+    const canvas = document.getElementById("flow-canvas");
+    const ctx = canvas.getContext("2d");
+    const nodeEls = [...document.querySelectorAll(".flow-node")];
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let mode = "messages";
+    let state = "running";
+    let width = 0;
+    let height = 0;
+    let frame = 0;
+    const stars = Array.from({ length: 90 }, (_, i) => ({
+      x: ((i * 73 + 19) % 101) / 101,
+      y: ((i * 47 + 11) % 97) / 97,
+      r: 0.45 + (i % 4) * 0.28,
+      phase: i * 0.73,
+    }));
+
+    const labels = {
+      thinking: "思考中",
+      delegating: "委派中",
+      waiting_child: "等待子专家",
+      tool_running: "使用 read_file",
+      waiting_approval: "等待审批",
+      completed: "已完成",
+      failed: "失败",
+      queued: "等待中",
+      aborted: "已停止",
+    };
+
+    const states = {
+      thinking: { main: "thinking", task: "queued", reviewer: "queued", coder: "queued" },
+      running: { main: "waiting_child", task: "tool_running", reviewer: "thinking", coder: "thinking" },
+      approval: { main: "waiting_child", task: "waiting_approval", reviewer: "queued", coder: "queued" },
+      done: { main: "completed", task: "completed", reviewer: "completed", coder: "completed" },
+      error: { main: "thinking", task: "failed", reviewer: "completed", coder: "completed" },
+    };
+    const streamStates = {
+      thinking: {
+        main: ["思考中", "正在分析任务并拆分工作步骤"],
+        task: ["等待中", "等待主 agent 派发任务"],
+        reviewer: ["等待中", "等待代码与边界检查"],
+        coder: ["等待中", "等待编码任务输入"],
+      },
+      running: {
+        main: ["协调中", "正在拆分任务并派发给子 agent"],
+        task: ["执行中", "使用 read_file · web/src/App.tsx"],
+        reviewer: ["思考中", "检查组件边界与状态管理"],
+        coder: ["思考中", "等待任务输入，准备修改代码"],
+      },
+      approval: {
+        main: ["等待中", "等待 task 的审批结果"],
+        task: ["等待审批", "write_file · web/src/App.tsx"],
+        reviewer: ["等待中", "审批通过后继续检查"],
+        coder: ["等待中", "等待上游任务完成"],
+      },
+      done: {
+        main: ["已完成", "本轮任务已全部完成"],
+        task: ["已完成", "文件读取与修改完成"],
+        reviewer: ["已完成", "检查通过，无阻塞问题"],
+        coder: ["已完成", "代码修改已提交"],
+      },
+      error: {
+        main: ["处理中", "子 agent 失败，正在汇总结果"],
+        task: ["失败", "read_file · 文件不存在"],
+        reviewer: ["已完成", "已完成其余部分检查"],
+        coder: ["已完成", "未受失败任务影响"],
+      },
+    };
+    const streamItems = [...document.querySelectorAll(".stream-item")];
+    const streamCard = document.querySelector(".animation-stream");
+    const streamToggle = document.querySelector(".animation-stream-toggle");
+    const streamDetailList = document.getElementById("stream-detail-list");
+    const streamDetailCount = document.getElementById("stream-detail-count");
+    let streamPopulated = false;
+
+    function populateStreamDetail() {
+      if (streamPopulated) return;
+      const currentTurn = [...document.querySelectorAll(".chat-column > .user-row, .chat-column > .message")];
+      currentTurn.forEach((node) => {
+        const clone = node.cloneNode(true);
+        clone.removeAttribute("hidden");
+        streamDetailList.appendChild(clone);
+      });
+      streamDetailCount.textContent = `${currentTurn.length} 条`;
+      streamPopulated = true;
+    }
+
+    streamToggle.addEventListener("click", () => {
+      const open = streamCard.classList.toggle("is-open");
+      streamToggle.setAttribute("aria-expanded", String(open));
+      if (open) populateStreamDetail();
+    });
+
+    function setView(next) {
+      mode = next;
+      tabs.forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.view === next)));
+      messagesView.hidden = next !== "messages";
+      animationView.hidden = next !== "animation";
+      if (next === "animation") {
+        requestAnimationFrame(() => {
+          resize();
+          draw(performance.now());
+        });
+      } else {
+        cancelAnimationFrame(frame);
+      }
+    }
+
+    tabs.forEach((tab) => tab.addEventListener("click", () => setView(tab.dataset.view)));
+
+    const THEME_KEY = "openheron.demo.theme";
+    const themeToggle = document.getElementById("theme-toggle");
+    const applyTheme = (theme) => {
+      document.documentElement.dataset.theme = theme;
+      if (mode === "animation") draw(performance.now());
+    };
+    applyTheme(localStorage.getItem(THEME_KEY) || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+    themeToggle.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      localStorage.setItem(THEME_KEY, next);
+      applyTheme(next);
+    });
+
+    function setState(next) {
+      state = next;
+      stateButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.state === next)));
+      const phases = states[next];
+      nodeEls.forEach((el) => {
+        const phase = phases[el.dataset.node];
+        el.dataset.phase = phase;
+        el.querySelector(".flow-status span").textContent = labels[phase];
+      });
+      streamItems.forEach((item) => {
+        const [status, text] = streamStates[next][item.dataset.streamAgent];
+        item.querySelector(".stream-meta span").textContent = status;
+        item.querySelector("p").textContent = text;
+      });
+      if (mode === "animation") draw(performance.now());
+    }
+
+    stateButtons.forEach((button) => button.addEventListener("click", () => setState(button.dataset.state)));
+
+    agentButtons.forEach((button) => button.addEventListener("click", () => {
+      const agent = button.dataset.agent;
+      agentButtons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+      agentMessages.forEach((message) => {
+        message.hidden = agent !== "all" && message.dataset.agent !== agent;
+      });
+    }));
+
+    // Each body's mass sets its size, and the size sets both speeds:
+    // the heavier the body, the slower it revolves and the slower it spins.
+    const BODY_SCALE = { main: 1, task: 0.74, reviewer: 0.6, coder: 0.48 };
+    const ORBIT_PERIOD = 26000;
+    const orbitsFor = (compact) => (compact
+      ? {
+        task: { rx: 0.31, ry: 0.17, tilt: -0.12 },
+        reviewer: { rx: 0.33, ry: 0.18, tilt: -0.12 },
+        coder: { rx: 0.17, ry: 0.12, tilt: 0.2 },
+      }
+      : {
+        task: { rx: 0.23, ry: 0.24, tilt: -0.12 },
+        reviewer: { rx: 0.25, ry: 0.25, tilt: -0.12 },
+        coder: { rx: 0.11, ry: 0.11, tilt: 0.2 },
+      });
+
+    function positions(time = 0) {
+      const motionTime = reduced.matches ? 0 : time;
+      const compact = width < 680;
+      const orbits = orbitsFor(compact);
+      const main = { x: width * 0.5, y: height * (compact ? 0.42 : 0.5) };
+      const orbit = (center, body, angle) => {
+        const o = orbits[body];
+        return {
+          x: center.x + Math.cos(angle) * width * o.rx,
+          y: center.y + Math.sin(angle) * height * o.ry,
+        };
+      };
+      const angle = (body, phase) => phase + (motionTime / ORBIT_PERIOD) * (2 * Math.PI) / BODY_SCALE[body];
+      const task = orbit(main, "task", angle("task", -2.4));
+      const reviewer = orbit(main, "reviewer", angle("reviewer", 0.55));
+      const coder = orbit(task, "coder", angle("coder", -0.65));
+      return { main, task, reviewer, coder };
+    }
+
+    function placeNodes(time = 0) {
+      const pos = positions(time);
+      nodeEls.forEach((el) => {
+        const p = pos[el.dataset.node];
+        el.style.left = `${p.x}px`;
+        el.style.top = `${p.y}px`;
+      });
+    }
+
+    function resize() {
+      const rect = stage.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      placeNodes(0);
+    }
+
+    function edgePath(from, to) {
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const distance = Math.max(1, Math.hypot(dx, dy));
+      const ux = dx / distance;
+      const uy = dy / distance;
+      const pad = width < 680 ? 34 : 46;
+      const startX = from.x + ux * pad;
+      const startY = from.y + uy * pad;
+      const endX = to.x - ux * pad;
+      const endY = to.y - uy * pad;
+      const bend = Math.min(70, distance * 0.16) * (indexSigned(from, to) < 0 ? -1 : 1);
+      const c1x = startX + ux * distance * 0.32 - uy * bend;
+      const c1y = startY + uy * distance * 0.32 + ux * bend;
+      const c2x = endX - ux * distance * 0.32 - uy * bend;
+      const c2y = endY - uy * distance * 0.32 + ux * bend;
+      return [startX, startY, c1x, c1y, c2x, c2y, endX, endY];
+    }
+
+    function indexSigned(from, to) {
+      return Math.sign((to.x - from.x) * 0.7 + (to.y - from.y) * 0.3) || 1;
+    }
+
+    function cubicPoint(points, t) {
+      const [x0, y0, x1, y1, x2, y2, x3, y3] = points;
+      const k = 1 - t;
+      return {
+        x: k ** 3 * x0 + 3 * k ** 2 * t * x1 + 3 * k * t ** 2 * x2 + t ** 3 * x3,
+        y: k ** 3 * y0 + 3 * k ** 2 * t * y1 + 3 * k * t ** 2 * y2 + t ** 3 * y3,
+      };
+    }
+
+    function trace(points) {
+      const [x0, y0, x1, y1, x2, y2, x3, y3] = points;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.bezierCurveTo(x1, y1, x2, y2, x3, y3);
+    }
+
+    function drawSpace(time, pos, styles) {
+      const fg = styles.getPropertyValue("--fg").trim();
+      const info = styles.getPropertyValue("--info").trim();
+      const line = styles.getPropertyValue("--line").trim();
+      const motionTime = reduced.matches ? 0 : time;
+
+      for (const star of stars) {
+        const alpha = 0.18 + (Math.sin(motionTime / 900 + star.phase) + 1) * 0.22;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(star.x * width, star.y * height, star.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const center = pos.main;
+      const dust = Math.min(width, height) * 0.42;
+      for (let i = 0; i < 72; i++) {
+        const t = i / 72;
+        const angle = t * Math.PI * 4.2 + motionTime / 26000;
+        const radius = t * dust;
+        ctx.save();
+        ctx.globalAlpha = 0.035 + t * 0.11;
+        ctx.fillStyle = i % 3 === 0 ? info : fg;
+        ctx.beginPath();
+        ctx.arc(center.x + Math.cos(angle) * radius, center.y + Math.sin(angle) * radius * 0.62, 0.7 + t * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const orbits = orbitsFor(width < 680);
+      ctx.save();
+      ctx.strokeStyle = line;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 9]);
+      for (const body of ["task", "reviewer"]) {
+        const o = orbits[body];
+        ctx.beginPath();
+        ctx.ellipse(center.x, center.y, width * o.rx, height * o.ry, o.tilt, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const moon = orbits.coder;
+      ctx.globalAlpha = 0.42;
+      ctx.strokeStyle = info;
+      ctx.beginPath();
+      ctx.ellipse(
+        pos.task.x,
+        pos.task.y,
+        width * moon.rx,
+        height * moon.ry,
+        moon.tilt,
+        0,
+        Math.PI * 2,
+      );
+      ctx.stroke();
+      ctx.restore();
+
+      const glow = ctx.createRadialGradient(center.x, center.y, 8, center.x, center.y, Math.min(width, height) * 0.32);
+      glow.addColorStop(0, info);
+      glow.addColorStop(0.35, "transparent");
+      ctx.save();
+      ctx.globalAlpha = 0.08;
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
+
+    function draw(time) {
+      // A redraw can arrive while the live loop is pending; never let two
+      // loops integrate the same elapsed time and stack the orbital speed.
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+      if (!width || !height) return;
+      ctx.clearRect(0, 0, width, height);
+      const styles = getComputedStyle(canvas);
+      const info = styles.getPropertyValue("--info").trim();
+      const success = styles.getPropertyValue("--success").trim();
+      const danger = styles.getPropertyValue("--danger").trim();
+      const line = styles.getPropertyValue("--line").trim();
+      const motionTime = reduced.matches ? 0 : time;
+      const pos = positions(motionTime);
+      placeNodes(motionTime);
+      drawSpace(motionTime, pos, styles);
+      const edges = [["main", "task"], ["main", "reviewer"], ["task", "coder"]];
+      const active = state === "running" || state === "thinking";
+
+      edges.forEach(([fromId, toId], index) => {
+        const points = edgePath(pos[fromId], pos[toId]);
+        ctx.save();
+        trace(points);
+        ctx.strokeStyle = line;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+
+        const targetPhase = nodeEls.find((el) => el.dataset.node === toId).dataset.phase;
+        if (active && targetPhase !== "queued" && targetPhase !== "waiting_approval") {
+          ctx.save();
+          trace(points);
+          ctx.strokeStyle = info;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 8]);
+          ctx.lineDashOffset = -time / 28;
+          ctx.globalAlpha = 0.75;
+          ctx.stroke();
+          ctx.restore();
+
+          const progress = (time / 1500 + index * 0.22) % 1;
+          for (let trail = 2; trail >= 0; trail--) {
+            const p = cubicPoint(points, Math.max(0, progress - trail * 0.04));
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, trail === 0 ? 4 : 2.4, 0, Math.PI * 2);
+            ctx.fillStyle = info;
+            ctx.globalAlpha = trail === 0 ? 0.95 : 0.32;
+            ctx.shadowColor = info;
+            ctx.shadowBlur = trail === 0 ? 10 : 0;
+            ctx.fill();
+            ctx.restore();
+          }
+        } else if (targetPhase === "completed" || targetPhase === "failed") {
+          ctx.save();
+          trace(points);
+          ctx.strokeStyle = targetPhase === "failed" ? danger : success;
+          ctx.lineWidth = 1.6;
+          ctx.globalAlpha = 0.55;
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
+
+      if (active && !reduced.matches) frame = requestAnimationFrame(draw);
+    }
+
+    new ResizeObserver(() => {
+      resize();
+      if (mode === "animation") draw(performance.now());
+    }).observe(stage);
+
+    reduced.addEventListener("change", () => {
+      if (mode === "animation") draw(performance.now());
+    });
+
+    setState("running");
+    setView("messages");
+  </script>
+</body>
+</html>
